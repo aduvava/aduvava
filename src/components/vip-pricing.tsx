@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Crown, QrCode, X } from "lucide-react";
 import { clsx } from "clsx";
+import Link from "next/link";
+import { FREE_CLASSROOM_STUDENT_LIMIT, VIP_CLASSROOM_STUDENT_LIMIT } from "@/lib/classroom-policy";
 import { ReferralWidget, type ReferralOverview } from "@/components/referral-widget";
 
 type Plan = {
@@ -16,6 +18,7 @@ type Plan = {
 };
 
 type VipPricingProps = {
+  teacherMode: boolean;
   plans: Plan[];
   activeSubscription: { planName: string; endsAt: string } | null;
   referralOverview: ReferralOverview;
@@ -52,6 +55,28 @@ const learningTools = [
   "Theo dõi lịch sử luyện tập, tích lũy EXP và xem bảng xếp hạng",
 ];
 
+const studentVipBenefits = ["Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Thanh toán một lần, không tự gia hạn"];
+const teacherVipBenefits = [
+  "Mở rộng sĩ số lên " + VIP_CLASSROOM_STUDENT_LIMIT + " học sinh mỗi lớp",
+  "Xuất bảng điểm từng đề ra CSV để mở bằng Excel",
+  "Sử dụng công cụ lớp học, giao bài và theo dõi kết quả",
+  "Thanh toán một lần, không tự gia hạn",
+];
+const teacherTools = [
+  "Tạo lớp học và chia sẻ link mời riêng",
+  "Duyệt, từ chối hoặc xóa học sinh khỏi lớp",
+  "Giao đề thi đã xuất bản của mình",
+  "Xem điểm từng bài nộp và thời gian làm bài",
+  "Theo dõi kết quả của từng học sinh trong lớp",
+  "Giữ nguyên học sinh và điểm số khi hết hạn VIP",
+];
+const teacherComparison = [
+  ["Sĩ số mỗi lớp", String(FREE_CLASSROOM_STUDENT_LIMIT) + " học sinh", String(VIP_CLASSROOM_STUDENT_LIMIT) + " học sinh"],
+  ["Tạo lớp, gửi link mời", "Có", "Có"],
+  ["Duyệt và quản lý học sinh", "Có", "Có"],
+  ["Giao bài và xem điểm chi tiết", "Có", "Có"],
+  ["Xuất bảng điểm theo đề (CSV/Excel)", "Không", "Có"],
+];
 type BankTransferDetails = {
   bankName: string;
   accountNumber: string;
@@ -78,7 +103,8 @@ function DetailRow({ label, value, onCopy }: { label: string; value: string; onC
   );
 }
 
-function PlanCard({ plan, featured, referralCode, baseMonthlyPrice }: { plan: Plan; featured: boolean; referralCode: string; baseMonthlyPrice: number }) {
+function PlanCard({ plan, featured, referralCode, baseMonthlyPrice, teacherMode }: { plan: Plan; featured: boolean; referralCode: string; baseMonthlyPrice: number; teacherMode: boolean }) {
+  const displayName = teacherMode ? "VIP Giáo viên " + durationLabel(plan) : plan.name;
   const months = monthsForPlan(plan);
   const normalPrice = baseMonthlyPrice * months;
   const savings = baseMonthlyPrice > 0 ? Math.max(0, normalPrice - plan.price) : 0;
@@ -181,7 +207,7 @@ function PlanCard({ plan, featured, referralCode, baseMonthlyPrice }: { plan: Pl
     <article className={clsx("relative flex h-full flex-col overflow-hidden rounded-[1.6rem] border bg-white shadow-sm", featured ? "border-orange-400 ring-2 ring-orange-100" : "border-slate-200")}>
       <div className="flex flex-1 flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-black text-slate-900">{plan.name}</h3>
+          <h3 className="text-lg font-black text-slate-900">{displayName}</h3>
           {discountLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-[11px] font-black text-orange-700"><Crown className="h-3.5 w-3.5" /> {discountLabel}</span> : null}
         </div>
         <p className="mt-3 flex flex-wrap items-baseline gap-2">
@@ -202,7 +228,7 @@ function PlanCard({ plan, featured, referralCode, baseMonthlyPrice }: { plan: Pl
         )}
         <div className="my-5 h-px bg-slate-100" />
         <div className="flex-1 space-y-3">
-          {["Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Thanh toán một lần, không tự gia hạn"].map((benefit) => (
+          {(teacherMode ? teacherVipBenefits : studentVipBenefits).map((benefit) => (
             <p key={benefit} className="flex gap-2.5 text-sm font-semibold leading-6 text-slate-700"><Check className="mt-1 h-4 w-4 shrink-0 text-orange-600" /><span>{benefit}</span></p>
           ))}
         </div>
@@ -230,7 +256,7 @@ function PlanCard({ plan, featured, referralCode, baseMonthlyPrice }: { plan: Pl
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.2em] text-orange-600">Chuyển khoản VIP Educhi</p>
                 <h3 className="mt-1 text-2xl font-black text-slate-950">Thông tin thanh toán</h3>
-                <p className="mt-1 text-sm font-semibold text-slate-500">{plan.name} · {formatVnd(bankTransfer.amount)}</p>
+                <p className="mt-1 text-sm font-semibold text-slate-500">{displayName} · {formatVnd(bankTransfer.amount)}</p>
                 <p className="mt-1 text-xs font-semibold text-slate-500">Mã giới thiệu trên đơn: {appliedReferralCode || "Không sử dụng"}</p>
               </div>
               <button type="button" onClick={() => setPaymentOpen(false)}
@@ -299,7 +325,7 @@ function PlanCard({ plan, featured, referralCode, baseMonthlyPrice }: { plan: Pl
   );
 }
 
-export function VipPricing({ plans, activeSubscription, referralOverview, initialReferralCode = "" }: VipPricingProps) {
+export function VipPricing({ plans, activeSubscription, referralOverview, teacherMode, initialReferralCode = "" }: VipPricingProps) {
   const [referralCode, setReferralCode] = useState(/^[A-Z0-9]{6}$/.test(initialReferralCode.toUpperCase()) ? initialReferralCode.toUpperCase() : "");
   // All plans unlock the same VIP content. Highlight the balanced three-month option.
   const featured = plans.find((plan) => plan.interval === "QUARTER")?.id;
@@ -309,16 +335,21 @@ export function VipPricing({ plans, activeSubscription, referralOverview, initia
     <main className="min-h-screen bg-[#fffdf7] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1180px]">
         <section className="rounded-[1.75rem] bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-6 text-white sm:px-8">
-          <p className="text-xs font-black uppercase tracking-widest text-orange-100">Educhi VIP</p>
+          <p className="text-xs font-black uppercase tracking-widest text-orange-100">{teacherMode ? "Educhi VIP · Giáo viên" : "Educhi VIP · Học sinh"}</p>
           <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <h1 className="text-2xl font-black sm:text-3xl">Mở khóa thêm đề thi và học liệu nâng cao</h1>
-              <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-orange-50">Mọi gói hiện có cùng quyền truy cập VIP, khác nhau ở mức giá và thời hạn sử dụng.</p>
+              <h1 className="text-2xl font-black sm:text-3xl">{teacherMode ? "Quản lý lớp học hiệu quả hơn với VIP Giáo viên" : "Mở khóa thêm đề thi và học liệu nâng cao"}</h1>
+              <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-orange-50">{teacherMode ? "Mở rộng lớp học từ 5 lên 500 học sinh, xuất bảng điểm và quản lý kết quả giảng dạy. Các gói VIP khác nhau về giá và thời hạn." : "Mọi gói hiện có cùng quyền truy cập VIP, khác nhau ở mức giá và thời hạn sử dụng."}</p>
             </div>
-            {activeSubscription ? <p className="shrink-0 rounded-xl bg-white/15 px-4 py-3 text-sm font-semibold">Đang dùng {activeSubscription.planName}<span className="block text-xs">Đến {new Date(activeSubscription.endsAt).toLocaleDateString("vi-VN")}</span></p> : null}
+            {activeSubscription ? <p className="shrink-0 rounded-xl bg-white/15 px-4 py-3 text-sm font-semibold">Đang dùng {teacherMode ? "VIP Giáo viên" : activeSubscription.planName}<span className="block text-xs">Đến {new Date(activeSubscription.endsAt).toLocaleDateString("vi-VN")}</span></p> : null}
           </div>
         </section>
 
+        {teacherMode ? <section aria-labelledby="teacher-vip-comparison" className="mt-5 rounded-2xl border border-orange-100 bg-white p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="teacher-vip-comparison" className="text-xl font-black text-slate-950">So sánh quyền lợi giáo viên</h2><Link href="/teacher?tab=classes" className="text-sm font-bold text-orange-700">Về lớp học →</Link></div>
+          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[310px] table-fixed text-left text-sm"><thead className="bg-orange-50"><tr><th className="w-1/2 p-3">Tính năng</th><th className="w-1/4 p-2 text-center">Miễn phí</th><th className="w-1/4 p-2 text-center text-orange-700">VIP</th></tr></thead><tbody>{teacherComparison.map(([label, free, vip]) => <tr key={label} className="border-b border-slate-100"><th scope="row" className="break-words p-3 font-medium">{label}</th><td className="p-2 text-center text-slate-600">{free}</td><td className="p-2 text-center font-bold text-orange-700">{vip}</td></tr>)}</tbody></table></div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Giới hạn 500 học sinh là giới hạn kỹ thuật mỗi lớp. VIP hết hạn không xóa dữ liệu lớp; muốn duyệt thêm khi đã có 5 học sinh hoặc xuất bảng điểm cần gia hạn.</p>
+        </section> : null}
         <section aria-labelledby="optional-referral-title" className="mt-5 flex flex-col gap-3 rounded-2xl border border-orange-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <label id="optional-referral-title" htmlFor="vip-referral-code" className="text-sm font-black text-slate-900">Có mã giới thiệu?</label>
@@ -332,11 +363,11 @@ export function VipPricing({ plans, activeSubscription, referralOverview, initia
           />
         </section>
         <div className="mt-7 mb-4">
-          <h2 className="text-xl font-black text-slate-950 sm:text-2xl">Chọn gói VIP phù hợp</h2>
+          <h2 className="text-xl font-black text-slate-950 sm:text-2xl">{teacherMode ? "Chọn gói VIP Giáo viên" : "Chọn gói VIP phù hợp"}</h2>
           <p className="mt-1 text-sm text-slate-600">So sánh với gói 1 tháng làm mốc: mua gói dài hơn để tiết kiệm hơn. Không tự động gia hạn.</p>
         </div>
         <section className="grid items-stretch gap-4 lg:grid-cols-3">
-          {plans.map((plan) => <PlanCard key={plan.id} plan={plan} featured={plan.id === featured} referralCode={referralCode} baseMonthlyPrice={baseMonthlyPrice} />)}
+          {plans.map((plan) => <PlanCard key={plan.id} plan={plan} featured={plan.id === featured} referralCode={referralCode} baseMonthlyPrice={baseMonthlyPrice} teacherMode={teacherMode} />)}
           {!plans.length ? (
             <div className="rounded-[2rem] border border-orange-100 bg-white p-10 text-center text-sm font-semibold text-slate-500 lg:col-span-3">
               Chưa có gói VIP. Admin có thể tạo gói mới trong mục Gói thành viên.
@@ -344,10 +375,10 @@ export function VipPricing({ plans, activeSubscription, referralOverview, initia
           ) : null}
         </section>
         <section aria-labelledby="learning-benefits-title" className="mt-7 rounded-[1.75rem] border border-orange-100 bg-white p-5 sm:p-7">
-          <h2 id="learning-benefits-title" className="text-xl font-black text-slate-950">Công cụ học tập có trên Educhi</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Các công cụ dưới đây sử dụng được cả với đề miễn phí. VIP giúp mở khóa thêm nội dung nâng cao.</p>
+          <h2 id="learning-benefits-title" className="text-xl font-black text-slate-950">{teacherMode ? "Công cụ giảng dạy có trên Educhi" : "Công cụ học tập có trên Educhi"}</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">{teacherMode ? "Các chức năng quản lý lớp cơ bản có ở cả gói miễn phí. VIP tăng sĩ số và mở khóa xuất bảng điểm." : "Các công cụ dưới đây sử dụng được cả với đề miễn phí. VIP giúp mở khóa thêm nội dung nâng cao."}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {learningTools.map((tool) => <p key={tool} className="flex gap-2.5 text-sm font-medium leading-6 text-slate-700"><Check className="mt-1 h-4 w-4 shrink-0 text-orange-600" /><span>{tool}</span></p>)}
+            {(teacherMode ? teacherTools : learningTools).map((tool) => <p key={tool} className="flex gap-2.5 text-sm font-medium leading-6 text-slate-700"><Check className="mt-1 h-4 w-4 shrink-0 text-orange-600" /><span>{tool}</span></p>)}
           </div>
         </section>
         <ReferralWidget overview={referralOverview} />

@@ -7,7 +7,7 @@ import { getReferralOverview } from "@/lib/referrals";
 
 export const metadata: Metadata = {
   title: "Nạp VIP | Educhi",
-  description: "Chọn gói VIP Educhi 1, 3 hoặc 6 tháng để mở khóa đề thi và lý thuyết nâng cao.",
+  description: "VIP Educhi dành cho học sinh và giáo viên, với quyền lợi phù hợp từng vai trò.",
 };
 
 function featureList(value: unknown) {
@@ -25,7 +25,7 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
       orderBy: [{ price: "asc" }, { createdAt: "asc" }],
     }),
     prisma.subscription.findFirst({
-      where: { userId: user.id, status: "ACTIVE", endsAt: { gt: new Date() } },
+      where: { userId: user.id, status: "ACTIVE", startsAt: { lte: new Date() }, endsAt: { gte: new Date() } },
       include: { plan: true },
       orderBy: { endsAt: "desc" },
     }),
@@ -34,6 +34,7 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
 
   return (
     <VipPricing
+      teacherMode={user.role === "TEACHER" || user.role === "ADMIN"}
       referralOverview={referralOverview}
       initialReferralCode={params.ref ?? ""}
       plans={plans.map((plan) => ({
