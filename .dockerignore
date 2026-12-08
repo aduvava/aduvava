@@ -12,3 +12,11 @@ node_modules
 
 # Private runtime document storage must never enter container build context
 storage/
+
+# Keep local database backups out of all Docker build layers and caches.
+*.dump
+**/*.dump
+*.sql.gz
+**/*.sql.gz
+*.dump.gz
+**/*.dump.gz
