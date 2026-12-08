@@ -4,6 +4,7 @@ import { TeacherDashboard, type TeacherTab } from "@/components/teacher-dashboar
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { TeacherClassrooms } from "@/components/teacher-classrooms";
+import { hasActiveSubscription } from "@/lib/access";
 
 export const metadata: Metadata = {
   title: "Trang chủ giáo viên | Educhi",
@@ -22,11 +23,12 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
   const initialTab = requestedTab && validTabs.has(requestedTab) ? requestedTab : "overview";
 
   if (initialTab === "classes") {
+    const hasVip = await hasActiveSubscription(user.id);
     const rooms = await prisma.teacherClassroom.findMany({
       where: { ownerId: user.id }, orderBy: { createdAt: "desc" },
       select: { id: true, name: true, subject: true, description: true, members: { select: { status: true } }, _count: { select: { assignments: true } } },
     });
-    return <div className="mx-auto min-h-screen max-w-[1440px] px-4 pb-24 sm:px-6 lg:px-8"><TeacherClassrooms classrooms={rooms.map(room => ({
+    return <div className="mx-auto min-h-screen max-w-[1440px] px-4 pb-24 sm:px-6 lg:px-8"><TeacherClassrooms hasVip={hasVip} classrooms={rooms.map(room => ({
       id: room.id, name: room.name, subject: room.subject, description: room.description,
       students: room.members.filter(member => member.status === "APPROVED").length,
       pending: room.members.filter(member => member.status === "PENDING").length, assignments: room._count.assignments,

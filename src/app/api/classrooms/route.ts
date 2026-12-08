@@ -6,7 +6,8 @@ import { requireUser, HttpError, handleRouteError, jsonOk } from "@/lib/api";
 import { readLimitedJson } from "@/lib/limited-json";
 import { assertStudyGroupOrigin } from "@/lib/study-groups";
 import { rateLimitOperation } from "@/lib/security-throttle";
-import { canManageClassroom, validClassroomInvite } from "@/lib/classroom-policy";
+import { canManageClassroom, validClassroomInvite, canApproveClassroomStudent, VIP_CLASSROOM_STUDENT_LIMIT } from "@/lib/classroom-policy";
+import { hasActiveSubscription } from "@/lib/access";
 
 const id = z.string().min(1).max(128);
 const payload = z.discriminatedUnion("action", [
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
         const previous = await tx.classroomMembership.findUnique({ where: { classroomId_userId: { classroomId: room.id, userId: user.id } } });
         if (previous) return { id: room.id };
         if (await tx.classroomMembership.count({ where: { userId: user.id } }) >= 100) throw new HttpError(400, "Bạn đã đạt giới hạn 100 lớp.");
-        if (await tx.classroomMembership.count({ where: { classroomId: room.id } }) >= 500) throw new HttpError(400, "Lớp đã đủ 500 thành viên và yêu cầu.");
+        if (await tx.classroomMembership.count({ where: { classroomId: room.id } }) >= VIP_CLASSROOM_STUDENT_LIMIT) throw new HttpError(400, "Lớp đã đủ 500 thành viên và yêu cầu.");
         await tx.classroomMembership.create({ data: { classroomId: room.id, userId: user.id } });
         return { id: room.id };
       }
@@ -54,6 +55,14 @@ export async function POST(request: Request) {
       }
       if (!canManageClassroom(user, room.ownerId)) throw new HttpError(404, "Không tìm thấy lớp.");
       if (data.action === "approve") {
+        const pendingMember = await tx.classroomMembership.findFirst({ where: { id: data.memberId, classroomId: room.id, status: "PENDING" }, select: { id: true } });
+        if (!pendingMember) return { id: room.id };
+        // The classroom row is already locked above; parallel approvals cannot bypass the cap.
+        const approvedCount = await tx.classroomMembership.count({ where: { classroomId: room.id, status: "APPROVED" } });
+        const hasVip = await hasActiveSubscription(room.ownerId, tx);
+        if (!canApproveClassroomStudent(approvedCount, hasVip)) {
+          throw new HttpError(403, hasVip ? "Lớp đã đạt giới hạn 500 học sinh." : "Gói miễn phí chỉ cho phép 5 học sinh mỗi lớp. Hãy nâng cấp VIP để duyệt thêm học sinh.");
+        }
         await tx.classroomMembership.updateMany({ where: { id: data.memberId, classroomId: room.id, status: "PENDING" }, data: { status: "APPROVED", approvedAt: new Date() } });
       } else if (data.action === "remove") {
         await tx.classroomMembership.deleteMany({ where: { id: data.memberId, classroomId: room.id } });
