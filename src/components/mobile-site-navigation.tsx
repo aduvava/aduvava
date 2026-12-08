@@ -20,7 +20,7 @@ type NavItem = { href: string; label: string };
 
 function mobileLabel(label: string) {
   if (label === "Bảng xếp hạng") return "Xếp hạng";
-  if (label === "Quản lí lớp") return "Quản lớp";
+  if (label === "Quản lí lớp") return "Lớp học";
   return label;
 }
 

@@ -92,7 +92,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {params.role !== "admin" ? (
           <p className="mt-5 text-sm text-ink/65">
             Chưa có tài khoản?{" "}
-            <Link href={`/register?role=${copy.registerRole}`} className="font-bold text-clay">
+            <Link href={`/register?role=${copy.registerRole}&callbackUrl=${encodeURIComponent(safePostLoginPath(params.callbackUrl, copy.accountRole === "teacher" ? "/teacher" : "/dashboard"))}`} className="font-bold text-clay">
               Đăng ký
             </Link>
           </p>

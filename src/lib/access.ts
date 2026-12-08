@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 
-type AccessDb = Pick<Prisma.TransactionClient, "subscription" | "user" | "examAccessGrant" | "studyGroupExam">;
+type AccessDb = Pick<Prisma.TransactionClient, "subscription" | "user" | "examAccessGrant" | "studyGroupExam" | "classroomAssignment">;
 
 export async function hasActiveSubscription(userId: string, db: AccessDb = prisma) {
   const count = await db.subscription.count({
@@ -64,7 +64,12 @@ export async function canAccessExam(userId: string, exam: { accessLevel: "FREE" 
     },
     select: { examId: true },
   });
-  return Boolean(groupShare);
+  if (groupShare) return true;
+  const classroomShare = await db.classroomAssignment.findFirst({
+    where: { examId: sharedExam.id, classroom: { ownerId: sharedExam.ownerId, members: { some: { userId, status: "APPROVED" } } } },
+    select: { id: true },
+  });
+  return Boolean(classroomShare);
 }
 
 export async function canAccessTheory(userId: string, accessLevel: "FREE" | "PRO") {

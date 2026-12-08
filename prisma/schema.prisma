@@ -177,6 +177,8 @@ model User {
   notifications      Notification[]
   ownedExams         Exam[]              @relation("OwnedExams")
   examAccessGrants   ExamAccessGrant[]
+  ownedClassrooms    TeacherClassroom[]
+  classroomMemberships ClassroomMembership[]
   ownedStudyGroups   StudyGroup[] @relation("OwnedStudyGroups")
   studyGroupMemberships StudyGroupMember[]
   studyGroupShares   StudyGroupExam[]
@@ -343,6 +345,7 @@ model Exam {
   attempts     Attempt[]
   accessGrants ExamAccessGrant[]
   studyGroupShares StudyGroupExam[]
+  classroomAssignments ClassroomAssignment[]
 
   @@index([family, year, accessLevel])
   @@index([educationLevel, subjectId, isPublished])
@@ -945,4 +948,49 @@ model ReviewItem {
   @@unique([userId, questionId])
   @@index([userId, nextReviewAt])
   @@index([userId, masteredAt])
+}
+
+
+// Teacher classrooms are private, and joining always requires approval.
+enum ClassroomMemberStatus {
+  PENDING
+  APPROVED
+}
+
+model TeacherClassroom {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String   @db.VarChar(100)
+  subject     String   @db.VarChar(80)
+  description String   @default("") @db.VarChar(500)
+  inviteCode  String   @unique @db.VarChar(64)
+  createdAt   DateTime @default(now())
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members     ClassroomMembership[]
+  assignments ClassroomAssignment[]
+  @@index([ownerId, createdAt])
+}
+
+model ClassroomMembership {
+  id          String @id @default(cuid())
+  classroomId String
+  userId      String
+  status      ClassroomMemberStatus @default(PENDING)
+  requestedAt DateTime @default(now())
+  approvedAt  DateTime?
+  classroom   TeacherClassroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([classroomId, userId])
+  @@index([userId, status])
+}
+
+model ClassroomAssignment {
+  id          String @id @default(cuid())
+  classroomId String
+  examId      String
+  assignedAt  DateTime @default(now())
+  classroom   TeacherClassroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  exam        Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  @@unique([classroomId, examId])
+  @@index([examId])
 }

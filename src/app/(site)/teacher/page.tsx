@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { TeacherDashboard, type TeacherTab } from "@/components/teacher-dashboard";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { TeacherClassrooms } from "@/components/teacher-classrooms";
 
 export const metadata: Metadata = {
   title: "Trang chủ giáo viên | Educhi",
@@ -20,9 +21,21 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
   const requestedTab = params.tab as TeacherTab | undefined;
   const initialTab = requestedTab && validTabs.has(requestedTab) ? requestedTab : "overview";
 
+  if (initialTab === "classes") {
+    const rooms = await prisma.teacherClassroom.findMany({
+      where: { ownerId: user.id }, orderBy: { createdAt: "desc" },
+      select: { id: true, name: true, subject: true, description: true, members: { select: { status: true } }, _count: { select: { assignments: true } } },
+    });
+    return <div className="mx-auto min-h-screen max-w-[1440px] px-4 pb-24 sm:px-6 lg:px-8"><TeacherClassrooms classrooms={rooms.map(room => ({
+      id: room.id, name: room.name, subject: room.subject, description: room.description,
+      students: room.members.filter(member => member.status === "APPROVED").length,
+      pending: room.members.filter(member => member.status === "PENDING").length, assignments: room._count.assignments,
+    }))} /></div>;
+  }
+
   const ownedExamWhere = user.role === "ADMIN" ? {} : { ownerId: user.id };
   const ownedDocumentWhere = user.role === "ADMIN" ? {} : { uploaderId: user.id };
-  const [attempts, examCount, documentCount, recentExams, recentDocuments] = await Promise.all([
+  const [attempts, examCount, documentCount, recentExams, recentDocuments, recentClassrooms, approvedMembers] = await Promise.all([
     prisma.attempt.findMany({
       where: { exam: ownedExamWhere },
       select: { userId: true, status: true, score: true, maxScore: true, submittedAt: true },
@@ -41,9 +54,11 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
+    prisma.teacherClassroom.findMany({ where: { ownerId: user.id }, take: 4, orderBy: { createdAt: "desc" }, select: { id: true, name: true, subject: true, description: true, members: { where: { status: "APPROVED" }, select: { id: true } } } }),
+    prisma.classroomMembership.findMany({ where: { status: "APPROVED", classroom: { ownerId: user.id } }, distinct: ["userId"], select: { userId: true } }),
   ]);
   const submittedAttempts = attempts.filter((attempt) => attempt.status === "SUBMITTED");
-  const studentCount = new Set(attempts.map((attempt) => attempt.userId)).size;
+  const studentCount = approvedMembers.length;
   const submittedCount = submittedAttempts.length;
   const averageScore = submittedAttempts.length
     ? submittedAttempts.reduce(
@@ -70,6 +85,7 @@ export default async function TeacherPage({ searchParams }: { searchParams: Prom
     <TeacherDashboard
       initialTab={initialTab}
       teacherName={user.name ?? "Giáo viên Educhi"}
+      classrooms={recentClassrooms.map(room => ({ id: room.id, name: room.name, subject: room.subject, students: room.members.length }))}
       stats={{ studentCount, examCount, submittedCount, documentCount }}
       report={{ averageScore, completionRate, activeStudents: studentCount, weeklySubmissions }}
       exams={recentExams.map((exam) => ({

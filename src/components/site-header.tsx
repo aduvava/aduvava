@@ -20,7 +20,7 @@ const studentNav = [
 
 const teacherNav = [
   { href: "/teacher", label: "Trang chủ" },
-  { href: "/teacher?tab=classes", label: "Quản lí lớp" },
+  { href: "/teacher?tab=classes", label: "Lớp học" },
   { href: "/exams", label: "Đề thi" },
   { href: "/documents", label: "Tài liệu" },
 ];

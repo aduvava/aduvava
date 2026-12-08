@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
@@ -26,13 +26,14 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import type { LucideIcon } from "lucide-react";
-import { defaultClassrooms, type Classroom } from "@/data/classrooms";
+
 
 export type TeacherTab = "overview" | "classes" | "exams" | "reports" | "documents";
 
 type TeacherDashboardProps = {
   initialTab: TeacherTab;
   teacherName: string;
+  classrooms: { id: string; name: string; subject: string; students: number }[];
   stats: {
     studentCount: number;
     examCount: number;
@@ -70,32 +71,13 @@ type Reminder = {
   status: "DUE" | "UPCOMING" | "DONE";
 };
 
-const teacherClassStorageKey = "ava-teacher-created-classrooms";
-const teacherClassCovers = [
-  "from-slate-800 via-orange-700 to-amber-300",
-  "from-sky-900 via-cyan-600 to-amber-100",
-  "from-rose-900 via-pink-600 to-orange-200",
-  "from-indigo-950 via-violet-700 to-fuchsia-300",
-];
-
-function readCreatedClassrooms() {
-  if (typeof window === "undefined") return [];
-  try {
-    return JSON.parse(window.localStorage.getItem(teacherClassStorageKey) ?? "[]") as Classroom[];
-  } catch {
-    return [];
-  }
-}
-
 function EmptyMessage({ text }: { text: string }) {
   return <p className="rounded-2xl bg-slate-50 px-5 py-8 text-center text-sm font-semibold text-slate-500">{text}</p>;
 }
 
-export function TeacherDashboard({ initialTab, teacherName, stats, report, exams, documents }: TeacherDashboardProps) {
+export function TeacherDashboard({ initialTab, teacherName, stats, report, exams, documents, classrooms }: TeacherDashboardProps) {
   const tab = initialTab;
   const [toast, setToast] = useState("");
-  const [createClassOpen, setCreateClassOpen] = useState(false);
-  const [createdClassrooms, setCreatedClassrooms] = useState<Classroom[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
 
   function notify(message: string) {
@@ -128,49 +110,6 @@ export function TeacherDashboard({ initialTab, teacherName, stats, report, exams
     notify("Đã đánh dấu hoàn thành nhắc việc.");
   }
 
-  function submitCreateClass(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const className = String(form.get("className") ?? "").trim();
-    const subject = String(form.get("subject") ?? "").trim();
-    const schedule = String(form.get("schedule") ?? "").trim();
-    const inviteCode = String(form.get("inviteCode") ?? "").trim().toUpperCase();
-    const description = String(form.get("description") ?? "").trim();
-    const studentLimit = Number(form.get("studentLimit") ?? 0);
-
-    if (!className || !subject) {
-      notify("Vui lòng nhập tên lớp và môn học.");
-      return;
-    }
-
-    const id = `${className
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}-${Date.now()}`;
-    const classroom: Classroom = {
-      id,
-      name: className,
-      teacher: teacherName,
-      subject,
-      description: description || "Lớp học mới trên Educhi.",
-      schedule: schedule || "Chưa cập nhật lịch học",
-      students: Number.isFinite(studentLimit) && studentLimit > 0 ? Math.min(studentLimit, 999) : 0,
-      assignments: 0,
-      newAssignments: 0,
-      progress: 0,
-      accent: "from-orange-500 to-amber-400",
-      cover: teacherClassCovers[createdClassrooms.length % teacherClassCovers.length],
-      code: inviteCode || Math.random().toString(36).slice(2, 8).toUpperCase(),
-    };
-    const next = [classroom, ...createdClassrooms];
-    setCreatedClassrooms(next);
-    window.localStorage.setItem(teacherClassStorageKey, JSON.stringify(next));
-    setCreateClassOpen(false);
-    notify(`Đã tạo lớp ${className}.`);
-  }
-
   const overviewCards: { label: string; value: number; Icon: LucideIcon; color: string }[] = [
     { label: "Học sinh", value: stats.studentCount, Icon: Users, color: "bg-blue-50 text-blue-600" },
     { label: "Đề thi", value: stats.examCount, Icon: BookOpenCheck, color: "bg-orange-50 text-orange-600" },
@@ -188,7 +127,6 @@ export function TeacherDashboard({ initialTab, teacherName, stats, report, exams
     day,
     value: report.weeklySubmissions[index] ?? 0,
   }));
-  const managedClassrooms = [...createdClassrooms, ...defaultClassrooms];
 
   return (
     <div className="teacher-dashboard min-h-screen bg-orange-50/40 pb-24">
@@ -237,23 +175,20 @@ export function TeacherDashboard({ initialTab, teacherName, stats, report, exams
                   </Link>
                 </div>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  {defaultClassrooms.slice(0, 4).map((classroom) => (
+                  {classrooms.slice(0, 4).map((classroom) => (
                     <Link key={classroom.id} href={`/classes/${classroom.id}`} className="rounded-2xl bg-slate-50 p-5 transition hover:bg-orange-50">
                       <div className="flex items-start justify-between gap-3">
                         <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-orange-500">
                           <School className="h-5 w-5" />
                         </span>
-                        {classroom.newAssignments ? (
-                          <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-black text-rose-600">{classroom.newAssignments} bài mới</span>
-                        ) : null}
                       </div>
                       <h3 className="mt-4 font-black text-slate-900">{classroom.name}</h3>
                       <p className="mt-1 text-xs text-slate-500">
-                        {classroom.students} học sinh · {classroom.schedule}
+                        {classroom.students} học sinh · {classroom.subject}
                       </p>
                     </Link>
                   ))}
-                  {!defaultClassrooms.length ? <EmptyMessage text="Chưa có lớp học trong database." /> : null}
+                  {!classrooms.length ? <EmptyMessage text="Chưa có lớp học trong database." /> : null}
                 </div>
               </div>
               <aside className="rounded-[2rem] border border-orange-100 bg-white p-6 shadow-sm">
@@ -319,39 +254,6 @@ export function TeacherDashboard({ initialTab, teacherName, stats, report, exams
           </>
         ) : null}
 
-        {tab === "classes" ? (
-          <section className="mt-7">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-500">Lớp học</p>
-                <h2 className="mt-1 text-3xl font-black text-slate-950">Quản lí lớp</h2>
-              </div>
-            </div>
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
-              {managedClassrooms.map((classroom) => (
-                <article key={classroom.id} className="overflow-hidden rounded-[2rem] border border-orange-100 bg-white shadow-sm">
-                  <div className={clsx("h-28 bg-gradient-to-br", classroom.cover)} />
-                  <div className="p-6">
-                    <span className="text-xs font-black uppercase text-orange-500">{classroom.subject}</span>
-                    <h3 className="mt-2 text-xl font-black text-slate-950">{classroom.name}</h3>
-                    <div className="mt-4 flex flex-wrap gap-4 text-xs font-bold text-slate-500">
-                      <span className="flex items-center gap-1.5">
-                        <Users className="h-4 w-4" /> {classroom.students} học sinh
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <CalendarDays className="h-4 w-4" /> {classroom.schedule}
-                      </span>
-                    </div>
-                    <Link href={`/classes/${classroom.id}`} className="mt-5 inline-flex items-center gap-2 text-sm font-extrabold text-orange-600">
-                      Quản lí lớp <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </div>
-                </article>
-              ))}
-              {!managedClassrooms.length ? <EmptyMessage text="Chưa có lớp học trong database." /> : null}
-            </div>
-          </section>
-        ) : null}
 
         {tab === "exams" ? (
           <section className="mt-7">
@@ -456,74 +358,6 @@ export function TeacherDashboard({ initialTab, teacherName, stats, report, exams
         ) : null}
       </div>
 
-      {createClassOpen ? (
-        <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-slate-950/45 px-4 py-6 backdrop-blur-sm" onMouseDown={() => setCreateClassOpen(false)}>
-          <div className="w-full max-w-3xl rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.28)]" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="flex items-start justify-between gap-4 border-b border-orange-100 bg-orange-50/70 p-6">
-              <div className="flex gap-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-orange-500 text-white shadow-lg shadow-orange-200">
-                  <Plus className="h-6 w-6" />
-                </span>
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.22em] text-orange-500">Tạo lớp học</p>
-                  <h2 className="mt-1 text-2xl font-black text-slate-950">Thông tin lớp học mới</h2>
-                  <p className="mt-1 text-sm font-semibold text-slate-500">Điền các thông tin cơ bản để học sinh nhận diện và tham gia lớp dễ dàng.</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setCreateClassOpen(false)} aria-label="Đóng" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-500 shadow-sm transition hover:text-orange-500">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={submitCreateClass} className="grid gap-4 p-6 sm:grid-cols-2">
-              <label className="sm:col-span-2">
-                <span className="text-sm font-extrabold text-slate-700">Tên lớp</span>
-                <input name="className" required placeholder="Ví dụ: Toán 12 - K26" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Môn học</span>
-                <input name="subject" required placeholder="Toán học, Tiếng Anh..." className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Khối/Lớp</span>
-                <input name="grade" placeholder="Ví dụ: Lớp 12" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Lịch học</span>
-                <input name="schedule" placeholder="Thứ 3, 5 - 19:30" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Mã mời</span>
-                <input name="inviteCode" placeholder="Ví dụ: TOAN26" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold uppercase tracking-[0.12em] text-slate-800 outline-none transition placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Số học viên tối đa</span>
-                <input name="studentLimit" type="number" min="1" placeholder="Ví dụ: 50" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <label>
-                <span className="text-sm font-extrabold text-slate-700">Trạng thái</span>
-                <select name="status" defaultValue="open" className="mt-2 h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100">
-                  <option value="open">Đang tuyển học viên</option>
-                  <option value="private">Riêng tư</option>
-                  <option value="draft">Bản nháp</option>
-                </select>
-              </label>
-              <label className="sm:col-span-2">
-                <span className="text-sm font-extrabold text-slate-700">Mô tả lớp học</span>
-                <textarea name="description" rows={4} placeholder="Mục tiêu học tập, nội dung chính, yêu cầu đầu vào..." className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
-              </label>
-              <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
-                <button type="button" onClick={() => setCreateClassOpen(false)} className="rounded-2xl bg-slate-100 px-5 py-3 text-sm font-extrabold text-slate-600 transition hover:bg-slate-200">
-                  Hủy
-                </button>
-                <button type="submit" className="rounded-2xl bg-orange-500 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600">
-                  Tạo lớp
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
 
       {toast ? <div className="fixed bottom-[calc(7rem+env(safe-area-inset-bottom))] left-1/2 z-[80] lg:bottom-7 -translate-x-1/2 rounded-full bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-xl">{toast}</div> : null}
       <button

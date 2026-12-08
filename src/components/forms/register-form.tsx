@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { safePostLoginPath } from "@/lib/onboarding";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
@@ -35,7 +36,7 @@ export function RegisterForm() {
       return;
     }
     await signIn("credentials", { email: payload.email, password: payload.password, role, redirect: false });
-    window.location.assign("/auth/select-role?role=" + (teacher ? "teacher" : "student") + "&callbackUrl=" + encodeURIComponent(teacher ? "/teacher" : "/dashboard"));
+    window.location.assign("/auth/select-role?role=" + (teacher ? "teacher" : "student") + "&callbackUrl=" + encodeURIComponent(safePostLoginPath(params.get("callbackUrl"), teacher ? "/teacher" : "/dashboard")));
   }
 
   return (
@@ -57,7 +58,7 @@ export function RegisterForm() {
       <button className="min-h-12 w-full rounded-full px-5 py-3 font-extrabold text-white shadow-md transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2" style={{ backgroundColor: "#f97316", color: "#ffffff", visibility: "visible", opacity: 1 }} type="submit">TẠO TÀI KHOẢN</button>
       {message ? <p role="status" className="text-sm font-semibold text-ink/65">{message}</p> : null}
       {existingAccount ? (
-        <Link href={teacher ? "/login?role=teacher" : "/login?role=student"} className="rounded-xl bg-orange-50 px-4 py-3 text-center text-sm font-bold text-orange-700 underline">
+        <Link href={(teacher ? "/login?role=teacher" : "/login?role=student") + "&callbackUrl=" + encodeURIComponent(safePostLoginPath(params.get("callbackUrl"), teacher ? "/teacher" : "/dashboard"))} className="rounded-xl bg-orange-50 px-4 py-3 text-center text-sm font-bold text-orange-700 underline">
           Đăng nhập tài khoản Educhi đã có
         </Link>
       ) : null}
