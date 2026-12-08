@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { STUDENT_EXAM_LIMIT_MESSAGE } from "@/lib/exam-create-quota";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -343,6 +344,7 @@ export function ExamCreator({ subjects, role = "STUDENT" }: { subjects: Subject[
   const [imageTarget, setImageTarget] = useState<ImageTarget | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const selectedMode = useMemo(() => modes.find((item) => item.id === mode), [mode]);
   const selectedSubject = useMemo(() => subjects.find((subject) => subject.id === subjectId), [subjectId, subjects]);
@@ -573,7 +575,10 @@ export function ExamCreator({ subjects, role = "STUDENT" }: { subjects: Subject[
     const data = await response.json();
     setSaving(false);
 
-    if (!response.ok) return setMessage(data.error ?? "Không thể tạo đề thi.");
+    if (!response.ok) {
+      if (response.status === 403 && data.error === STUDENT_EXAM_LIMIT_MESSAGE) setQuotaExceeded(true);
+      return setMessage(data.error ?? "Không thể tạo đề thi.");
+    }
     router.push(isTeacherMode ? "/exams/my" : `/exams/${data.exam.id}`);
     router.refresh();
   }
@@ -892,10 +897,11 @@ export function ExamCreator({ subjects, role = "STUDENT" }: { subjects: Subject[
 
         <div className="sticky bottom-[calc(7.5rem+env(safe-area-inset-bottom))] mt-8 flex items-center justify-between gap-4 rounded-2xl lg:bottom-4 border border-orange-100 bg-white/95 p-4 shadow-lg backdrop-blur">
           <p className={clsx("text-sm font-semibold", message?.includes("Không") || message?.includes("Vui lòng") ? "text-red-500" : "text-slate-500")}>{message}</p>
-          <button type="button" onClick={saveExam} disabled={saving} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-orange-500 px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-orange-200 disabled:opacity-60">
+          <button type="button" onClick={saveExam} disabled={saving || quotaExceeded} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-orange-500 px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-orange-200 disabled:opacity-60">
             {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? "Đang lưu..." : "Tạo đề thi"}
           </button>
+          {quotaExceeded && <Link href="/vip" className="rounded-full bg-slate-950 px-5 py-3 text-sm font-bold text-white">Nâng cấp VIP</Link>}
         </div>
       </div>
     </div>

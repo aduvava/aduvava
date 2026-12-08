@@ -5,6 +5,9 @@ import { handleRouteError, HttpError, jsonOk, requireUser } from "@/lib/api";
 import { rateLimitOperation } from "@/lib/security-throttle";
 import { readLimitedJson } from "@/lib/limited-json";
 import { createExamSchema } from "@/lib/exam-create-input";
+import { hasActiveSubscription } from "@/lib/access";
+import { canCreatePersonalExam, STUDENT_EXAM_LIMIT_MESSAGE } from "@/lib/exam-create-quota";
+import { assertStudyGroupOrigin } from "@/lib/study-groups";
 
 function slugify(value: string) {
   return value
@@ -19,6 +22,7 @@ function slugify(value: string) {
 
 export async function POST(request: Request) {
   try {
+    assertStudyGroupOrigin(request);
     const user = await requireUser();
     // Apply the persistent account/IP/global throttle before parsing potentially large input.
     await rateLimitOperation(prisma, "exam-create", user.id, request.headers);
@@ -46,6 +50,15 @@ export async function POST(request: Request) {
     // Bulk-create in chunks to avoid a giant Prisma nested insert for large
     // personal question banks, while keeping exam + options all-or-nothing.
     const exam = await prisma.$transaction(async (tx) => {
+      // Serialize requests from the same account; all create modes use this API.
+      const accounts = await tx.$queryRaw<{ personalExamCreatedCount: number }[]>`
+        SELECT "personalExamCreatedCount" FROM "User" WHERE "id" = ${user.id} FOR UPDATE
+      `;
+      if (!accounts.length) throw new HttpError(401, "Vui lòng đăng nhập.");
+      const hasVip = user.role === "STUDENT" ? await hasActiveSubscription(user.id, tx) : false;
+      if (!canCreatePersonalExam(user.role, accounts[0].personalExamCreatedCount, hasVip)) {
+        throw new HttpError(403, STUDENT_EXAM_LIMIT_MESSAGE);
+      }
       const created = await tx.exam.create({
         data: {
           code,
@@ -103,6 +116,7 @@ export async function POST(request: Request) {
           await tx.answerOption.createMany({ data: options.slice(optionStart, optionStart + OPTION_BATCH_SIZE) });
         }
       }
+      await tx.user.update({ where: { id: user.id }, data: { personalExamCreatedCount: { increment: 1 } } });
       return created;
     }, { maxWait: 10000, timeout: 120000 });
 

@@ -157,6 +157,7 @@ model User {
   equippedAvatarItemId     String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
+  personalExamCreatedCount Int       @default(0)
 
   accounts           Account[]
   sessions           Session[]

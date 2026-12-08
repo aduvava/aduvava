@@ -4,11 +4,17 @@ import { ArrowLeft, FilePlus2, UsersRound } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { MyExamLibrary } from "@/components/my-exam-library";
+import { hasActiveSubscription } from "@/lib/access";
+import { FREE_STUDENT_EXAM_LIMIT, freeStudentExamRemaining, canCreatePersonalExam } from "@/lib/exam-create-quota";
 
 export default async function MyExamsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?callbackUrl=/exams/my");
 
+  const account = await prisma.user.findUnique({ where: { id: user.id }, select: { personalExamCreatedCount: true } });
+  if (!account) redirect("/login?callbackUrl=/exams/my");
+  const hasVip = user.role === "STUDENT" ? await hasActiveSubscription(user.id) : false;
+  const canCreate = canCreatePersonalExam(user.role, account.personalExamCreatedCount, hasVip);
   const exams = await prisma.exam.findMany({
     where: { ownerId: user.id },
     include: {
@@ -33,11 +39,12 @@ export default async function MyExamsPage() {
               Quản lý đề đã tạo, sao chép link chia sẻ, đặt mật khẩu và cấp quyền truy cập cho học sinh hoặc đồng đội.
             </p>
           </div>
-          <Link href="/exams/create" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-md shadow-orange-100 hover:bg-orange-600">
-            <FilePlus2 className="h-4 w-4" /> Tạo đề mới
+          <Link href={canCreate ? "/exams/create" : "/vip"} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-md shadow-orange-100 hover:bg-orange-600">
+            <FilePlus2 className="h-4 w-4" /> {canCreate ? "Tạo đề mới" : "Nâng VIP để tạo thêm đề"}
           </Link>
         </div>
 
+        {user.role === "STUDENT" && <p className="mt-4 text-sm font-semibold text-orange-700">{hasVip ? "VIP · Bạn có thể tạo thêm đề trong thời hạn VIP." : "Gói miễn phí · Còn " + freeStudentExamRemaining(account.personalExamCreatedCount) + "/" + FREE_STUDENT_EXAM_LIMIT + " lượt tạo đề."}</p>}
         <Link href="/nhom-hoc" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-orange-100 px-4 py-3 text-sm font-black text-orange-800 hover:bg-orange-200"><UsersRound className="h-4 w-4" /> Chia sẻ đề vào nhóm học tập</Link>
 
         <div className="mt-8">

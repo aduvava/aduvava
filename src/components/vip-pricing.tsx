@@ -55,7 +55,7 @@ const learningTools = [
   "Theo dõi lịch sử luyện tập, tích lũy EXP và xem bảng xếp hạng",
 ];
 
-const studentVipBenefits = ["Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Thanh toán một lần, không tự gia hạn"];
+const studentVipBenefits = ["Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Tạo thêm đề cá nhân sau 2 lượt miễn phí", "Thanh toán một lần, không tự gia hạn"];
 const teacherVipBenefits = [
   "Mở rộng sĩ số lên " + VIP_CLASSROOM_STUDENT_LIMIT + " học sinh mỗi lớp",
   "Xuất bảng điểm từng đề ra CSV để mở bằng Excel",
@@ -374,6 +374,9 @@ export function VipPricing({ plans, activeSubscription, referralOverview, teache
             </div>
           ) : null}
         </section>
+        {!teacherMode && <section className="mt-5 rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm leading-7 text-slate-700 sm:px-6">
+          <p>Các bạn học sinh, sinh viên muốn trải nghiệm Educhi VIP, hãy nhắn tin cho chúng mình qua <a href="https://www.facebook.com/share/1CMtkG68uL/" target="_blank" rel="noopener noreferrer" className="font-bold text-blue-600 underline hover:text-blue-800">FB</a> nhé! Sự tiến bộ của các bạn trong học tập chính là thành tựu ý nghĩa nhất của chúng mình.</p>
+        </section>}
         <section aria-labelledby="learning-benefits-title" className="mt-7 rounded-[1.75rem] border border-orange-100 bg-white p-5 sm:p-7">
           <h2 id="learning-benefits-title" className="text-xl font-black text-slate-950">{teacherMode ? "Công cụ giảng dạy có trên Educhi" : "Công cụ học tập có trên Educhi"}</h2>
           <p className="mt-1 text-sm leading-6 text-slate-600">{teacherMode ? "Các chức năng quản lý lớp cơ bản có ở cả gói miễn phí. VIP tăng sĩ số và mở khóa xuất bảng điểm." : "Các công cụ dưới đây sử dụng được cả với đề miễn phí. VIP giúp mở khóa thêm nội dung nâng cao."}</p>
