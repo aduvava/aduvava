@@ -430,6 +430,14 @@ async function run() {
       assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).exp, before.exp);
       await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, adminAuth.jar), 200, "owner views group analytics");
       await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, studentAuth.jar), 404, "member cannot view private group analytics");
+      console.log("SMOKE: personal exam analytics is available to the creator only");
+      const analyticsPath = `/exams/my/${privateExam.id}/analytics`;
+      for (const query of ["", "?source=outside&mode=MOCK", "?source=group&mode=PRACTICE", "?round=2"]) {
+        const report = await request(analyticsPath + query, {}, adminAuth.jar);
+        await assertStatus(report, 200, "creator can view filtered personal analytics");
+        assert.ok((await report.text()).includes("Thống kê kết quả đề"));
+      }
+      await assertStatus(await request(analyticsPath, {}, studentAuth.jar), 404, "a learner cannot view creator analytics");
       console.log("SMOKE: free exam quota is atomic across all modes");
       const counted = await prisma.user.findUniqueOrThrow({ where: { id: studentId } });
       assert.equal(counted.examStartedCount, 2, "resuming concurrent starts must not consume quota");
