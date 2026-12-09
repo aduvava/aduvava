@@ -37,7 +37,7 @@ export default async function ClassroomDetailPage({ params, searchParams }: { pa
   const scoreSince = manager ? selected?.approvedAt : membership?.approvedAt;
   const page = Math.min(10000, Math.max(1, Number.parseInt(query.page || "1", 10) || 1));
   const attempts = scoreUser && scoreSince && assignments.length ? await prisma.attempt.findMany({
-    where: { userId: scoreUser, status: "SUBMITTED", exam: { ownerId: room.ownerId, classroomAssignments: { some: { classroomId: id, classroom: { members: { some: { userId: scoreUser, status: "APPROVED", approvedAt: scoreSince } } } } } }, OR: assignments.map(a => ({ examId: a.examId, startedAt: { gte: classroomScoreStart(scoreSince, a.assignedAt) } })) },
+    where: { userId: scoreUser, status: "SUBMITTED", mode: "MOCK", exam: { ownerId: room.ownerId, classroomAssignments: { some: { classroomId: id, classroom: { members: { some: { userId: scoreUser, status: "APPROVED", approvedAt: scoreSince } } } } } }, OR: assignments.map(a => ({ examId: a.examId, startedAt: { gte: classroomScoreStart(scoreSince, a.assignedAt) } })) },
     orderBy: [{ submittedAt: "desc" }, { id: "desc" }], skip: (page - 1) * 50, take: 51,
     select: { id: true, score: true, maxScore: true, submittedAt: true, durationSeconds: true, mode: true, exam: { select: { title: true } } },
   }) : [];
