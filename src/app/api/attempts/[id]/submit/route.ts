@@ -41,10 +41,15 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
     if (!attempt) throw new HttpError(404, "Attempt not found");
     if (attempt.status === "SUBMITTED") {
-      return { attemptId: attempt.id, resultId: attempt.id, score: attempt.score, maxScore: attempt.maxScore };
+      return { attemptId: attempt.id, resultId: attempt.id, score: attempt.mode === "PRACTICE" ? null : attempt.score, maxScore: attempt.mode === "PRACTICE" ? null : attempt.maxScore };
     }
     if (attempt.status !== "IN_PROGRESS") throw new HttpError(409, "Bài thi đã kết thúc.");
     if (!(await canAccessExam(user.id, attempt.exam, tx))) throw new HttpError(403, "Bạn không còn quyền truy cập đề thi này.");
+    const isPractice = attempt.mode === "PRACTICE";
+    if (attempt.studyGroupId && !(await tx.studyGroupExam.findFirst({
+      where: { groupId: attempt.studyGroupId, examId: attempt.examId, createdAt: { lte: attempt.startedAt }, group: { members: { some: { userId: user.id } } } },
+      select: { examId: true },
+    }))) throw new HttpError(403, "Bạn không còn quyền luyện đề trong nhóm này.");
     // Submission may happen after the deadline to grade answers already saved.
     // Answer writes are separately rejected at the server-side deadline.
 
@@ -81,13 +86,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         const scored = scoreByQuestion.get(question.id);
         return tx.attemptAnswer.upsert({
           where: { attemptId_questionId: { attemptId: attempt.id, questionId: question.id } },
-          update: { isCorrect: scored?.isCorrect ?? null, score: scored?.score ?? 0 },
+          update: { isCorrect: scored?.isCorrect ?? null, score: isPractice ? 0 : (scored?.score ?? 0) },
           create: {
             attemptId: attempt.id,
             questionId: question.id,
             value: current?.value ?? Prisma.JsonNull,
             isCorrect: scored?.isCorrect ?? null,
-            score: scored?.score ?? 0,
+            score: isPractice ? 0 : (scored?.score ?? 0),
           },
         });
       }),
@@ -98,8 +103,15 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!question.topic) continue;
       const scored = scoreByQuestion.get(question.id);
       const current = topicStats.get(question.topic.id) ?? { name: question.topic.name, score: 0, maxScore: 0 };
-      current.score += scored?.score ?? 0;
-      current.maxScore += question.points;
+      if (isPractice) {
+        if (scored?.isCorrect !== null && scored?.isCorrect !== undefined) {
+          current.score += scored.isCorrect ? 1 : 0;
+          current.maxScore += 1;
+        }
+      } else {
+        current.score += scored?.score ?? 0;
+        current.maxScore += question.points;
+      }
       topicStats.set(question.topic.id, current);
     }
 
@@ -144,12 +156,20 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       },
     })));
 
+    if (isPractice) {
+      await tx.attempt.update({ where: { id: attempt.id }, data: {
+        status: "SUBMITTED", submittedAt: now, durationSeconds, score: 0, maxScore: 0,
+      } });
+      return { attemptId: attempt.id, resultId: attempt.id, score: null, maxScore: null, weakTopics, expReward: 0 };
+    }
+
     const dayRange = getVietnamDayRange(now);
     const previousAttemptCount = await tx.attempt.count({
       where: {
         userId: user.id,
         examId: attempt.examId,
         status: "SUBMITTED",
+        mode: "MOCK",
         id: { not: attempt.id },
       },
     });

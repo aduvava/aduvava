@@ -9,6 +9,7 @@ import { RichContent as FormattedContent } from "@/components/rich-content";
 import { ExamMathPrompt } from "@/components/exam-math-prompt";
 import { hasCorruptedPdfMath } from "@/lib/math-latex";
 import { AttemptStartButton } from "@/components/attempt-start-button";
+import { hasPracticeAnswer } from "@/lib/group-practice-analytics";
 import { getAssessmentBlock, getAssessmentRule, getAssessmentVariant } from "@/lib/special-exam-rules";
 
 function hasAnswer(type: string, value: unknown, optionCount: number) {
@@ -76,11 +77,19 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
     }
   }
 
+  const isPractice = attempt.mode === "PRACTICE";
+  const practiceRound = isPractice ? await prisma.attempt.count({ where: {
+    userId: user.id, examId: attempt.examId, studyGroupId: attempt.studyGroupId,
+    mode: "PRACTICE", status: "SUBMITTED", submittedAt: { lte: attempt.submittedAt ?? new Date() },
+  } }) : 0;
   const answers = new Map(attempt.answers.map((answer) => [answer.questionId, answer]));
   const skippedCount = attempt.exam.questions.filter((question) => {
     const answer = answers.get(question.id);
-    return !hasAnswer(question.type, answer?.value, question.answerOptions.length);
+    return isPractice ? !hasPracticeAnswer(answer?.value) : !hasAnswer(question.type, answer?.value, question.answerOptions.length);
   }).length;
+  const correctCount = attempt.exam.questions.filter((question) => hasPracticeAnswer(answers.get(question.id)?.value) && answers.get(question.id)?.isCorrect === true).length;
+  const wrongCount = attempt.exam.questions.filter((question) => hasPracticeAnswer(answers.get(question.id)?.value) && answers.get(question.id)?.isCorrect === false).length;
+  const pendingCount = attempt.exam.questions.length - skippedCount - correctCount - wrongCount;
   const structure = asRecord(attempt.exam.examStructure);
   const storedVariant = typeof structure?.variantId === "string" ? structure.variantId : null;
   const assessmentVariant = storedVariant ? getAssessmentVariant(attempt.exam.specialExamTrack, storedVariant) : null;
@@ -116,10 +125,14 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         </Link>
 
         <section className="mt-8 rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-          <h1 className="text-center text-3xl font-black text-slate-900">{assessmentRule?.scoreMode === "IRT" ? "Kết quả luyện tập ĐGNL" : "Kết quả bài làm"}</h1>
+          <h1 className="text-center text-3xl font-black text-slate-900">{isPractice ? "Hoàn thành lượt luyện" : assessmentRule?.scoreMode === "IRT" ? "Kết quả luyện tập ĐGNL" : "Kết quả bài làm"}</h1>
           <p className="mt-2 text-center font-semibold text-slate-500">{attempt.exam.title}</p>
           <div className="mt-8 flex flex-col items-center justify-center gap-8 sm:flex-row">
-            <div className="text-center sm:border-r sm:border-slate-200 sm:pr-12">
+            {isPractice ? <div className="text-center sm:border-r sm:border-slate-200 sm:pr-12">
+              <p className="text-4xl font-black text-orange-500">Lượt luyện {practiceRound}</p>
+              <p className="mt-2 text-sm font-semibold text-slate-500">Không tính điểm · Không cộng EXP</p>
+              <p className="mt-3 text-sm font-bold"><span className="text-emerald-700">{correctCount} đúng</span> · <span className="text-red-700">{wrongCount} sai</span>{pendingCount > 0 ? ` · ${pendingCount} chưa đánh giá` : ""}</p>
+            </div> : <div className="text-center sm:border-r sm:border-slate-200 sm:pr-12">
               <p className="text-6xl font-black text-orange-500">
                 {assessmentRule ? attempt.score.toFixed(2).replace(/\.00$/, "") : normalizedScore.toFixed(2)}
               </p>
@@ -130,7 +143,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                     ? pendingEssays ? "Điểm trắc nghiệm / " + objectiveMax.toFixed(0) + " · chờ chấm tự luận" : "Tổng điểm đã chấm / " + attempt.maxScore
                     : assessmentRule ? "Điểm / " + attempt.maxScore : "Tổng điểm (hệ số 10)"}
               </p>
-            </div>
+            </div>}
             <div className="grid grid-cols-2 gap-10 text-center">
               <div>
                 <p className="text-3xl font-black text-slate-900">{String(minutes).padStart(2, "0")}:{String(seconds).padStart(2, "0")}</p>
@@ -143,14 +156,14 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          {assessmentRule?.scoreMode === "IRT" ? (
+          {!isPractice && assessmentRule?.scoreMode === "IRT" ? (
             <div className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm font-semibold leading-7 text-amber-900">
               Đây là số điểm thô/số câu đạt khi luyện trên Educhi, không phải điểm thi chính thức theo IRT.
               {attempt.exam.specialExamTrack === "V_ACT" ? " V-ACT sử dụng thang chuẩn hóa tối đa 1.200 điểm." : " TSA sử dụng thang điểm chuẩn hóa tối đa 100 điểm."}
               Không thể quy đổi chính xác từ số câu đúng khi chưa có tham số câu hỏi và dữ liệu hiệu chuẩn.
             </div>
           ) : null}
-          {assessmentRule?.scoreMode === "ESSAY_PENDING" ? (
+          {!isPractice && assessmentRule?.scoreMode === "ESSAY_PENDING" ? (
             <div className="mt-7 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm font-semibold leading-7 text-blue-900">
               Bài ĐGNL BCA gồm 75 điểm trắc nghiệm được chấm tự động và 25 điểm tự luận.
               {pendingEssays ? "Điểm tự luận đang chờ Admin chấm, chưa có tổng điểm cuối cùng trên thang 100." : "Admin đã chấm tự luận; tổng điểm trên thang 100 đã được cập nhật."}
@@ -161,7 +174,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
               Đây là đề ĐGNL nhập theo cấu trúc cũ, chưa được hệ thống đối chiếu đủ các phần thi.
             </div>
           ) : null}
-          {expTransaction && expSystem ? (
+          {!isPractice && expTransaction && expSystem ? (
             <div className="mt-10 rounded-3xl border border-blue-100 bg-blue-50 p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -207,7 +220,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             </div>
           ) : null}
 
-          <div className="mt-10 rounded-3xl bg-slate-50 p-6">
+          {!isPractice && <div className="mt-10 rounded-3xl bg-slate-50 p-6">
             <h2 className="text-xl font-black text-slate-900">{assessmentVariant ? "Phân tích theo phần thi ĐGNL" : "Phân tích độ chính xác theo dạng bài"}</h2>
             <div className="mt-6 grid gap-6 md:grid-cols-3">
               {groups.map(([label, questions], groupIndex) => {
@@ -230,7 +243,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                 );
               })}
             </div>
-          </div>
+          </div>}
         </section>
 
         <div className="mt-8 flex flex-wrap gap-3">
@@ -266,7 +279,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                       </div>
                     </div>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-black text-slate-500">{answer?.score ?? 0}/{question.points} điểm</span>
+                  <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-black text-slate-500">{isPractice ? (!hasPracticeAnswer(selectedValue) ? "Bỏ trống" : answer?.isCorrect == null ? "Chưa đánh giá" : isCorrect ? "Đúng" : "Sai") : `${answer?.score ?? 0}/${question.points} điểm`}</span>
                 </div>
 
                 {question.type === "SINGLE_CHOICE" ? (
@@ -296,7 +309,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
                   </div>
                 )}
 
-                {question.type === "ESSAY" && aiFeedback ? (
+                {!isPractice && question.type === "ESSAY" && aiFeedback ? (
                   <div className="mx-auto mt-6 max-w-4xl rounded-2xl border border-orange-100 bg-orange-50 p-5 text-orange-900">
                     <p className="font-black">AI nhận xét bài tự luận</p>
                     <p className="mt-2 text-sm leading-7">
@@ -328,9 +341,9 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         </div>
         <section className="mx-auto mt-8 max-w-5xl rounded-[1.5rem] border border-orange-100 bg-white px-5 py-6 text-center shadow-sm">
           <h2 className="text-lg font-black text-slate-900">Bạn muốn luyện tập thêm?</h2>
-          <p className="mt-2 text-sm text-slate-500">Làm lại cùng đề thi với một lượt làm bài mới. Điểm và kết quả lần trước vẫn được lưu.</p>
+          <p className="mt-2 text-sm text-slate-500">{isPractice ? "Mỗi lượt luyện hoàn thành được ghi nhận riêng, không tính điểm." : "Làm lại cùng đề thi với một lượt làm bài mới. Điểm và kết quả lần trước vẫn được lưu."}</p>
           <div className="mt-5 flex justify-center">
-            <AttemptStartButton examId={attempt.exam.id} label="↻ Làm lại đề" />
+            {attempt.studyGroupId ? <Link href={`/nhom-hoc/${attempt.studyGroupId}`} className="rounded-xl bg-orange-500 px-5 py-3 font-bold text-white">Quay lại nhóm để luyện tiếp</Link> : <AttemptStartButton examId={attempt.exam.id} label="↻ Làm lại đề" defaultMode={isPractice ? "PRACTICE" : "MOCK"} />}
           </div>
         </section>
       </div>

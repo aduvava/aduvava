@@ -7,7 +7,7 @@ import { BookOpen, Copy, LogOut, Plus, Trash2, UsersRound } from "lucide-react";
 
 type SharedExam = {
   id: string; title: string; subject: string; duration: number;
-  questions: number; sharedBy: string; canRemove: boolean;
+  questions: number; sharedBy: string; canRemove: boolean; canViewAnalytics: boolean;
 };
 type Group = {
   id: string; name: string; joinCode: string; isOwner: boolean;
@@ -41,6 +41,24 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
         router.push("/nhom-hoc");
         router.refresh();
       }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Đã có lỗi xảy ra.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startPractice(id: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/attempts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ examId: id, mode: "PRACTICE", studyGroupId: group.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Không thể bắt đầu luyện đề.");
+      router.push(`/attempts/${data.attemptId}`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Đã có lỗi xảy ra.");
     } finally {
@@ -121,10 +139,16 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
                   <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-600">{exam.subject}</span>
                   <h3 className="mt-3 text-lg font-black">{exam.title}</h3>
                   <p className="mt-2 text-sm text-slate-500">{exam.questions} câu · {exam.duration} phút · Do {exam.sharedBy} chia sẻ</p>
-                  <div className="mt-4 flex items-center gap-2">
-                    <Link href={`/exams/${exam.id}`} className="inline-flex rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-black text-white hover:bg-orange-600">
-                      Vào làm đề
-                    </Link>
+                  <p className="mt-2 text-xs font-semibold text-emerald-700">Chỉ ghi nhận lượt luyện, không tính điểm.</p>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <button type="button" disabled={busy} onClick={() => void startPractice(exam.id)} className="inline-flex rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-50">
+                      Luyện đề
+                    </button>
+                    {exam.canViewAnalytics ? (
+                      <Link href={`/nhom-hoc/${group.id}/thong-ke/${exam.id}`} className="rounded-xl border border-orange-200 px-4 py-2.5 text-sm font-bold text-orange-700 hover:bg-orange-50">
+                        Thống kê kết quả
+                      </Link>
+                    ) : null}
                     {exam.canRemove ? (
                       <button disabled={busy} onClick={() => {
                         if (window.confirm("Gỡ đề này khỏi nhóm?")) void action(`/api/study-groups/${group.id}/exams`, "DELETE", { examId: exam.id });

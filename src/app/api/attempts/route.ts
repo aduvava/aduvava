@@ -7,13 +7,14 @@ import { readLimitedJson } from "@/lib/limited-json";
 const startSchema = z.object({
   examId: z.string().min(1).max(128),
   mode: z.enum(["PRACTICE", "MOCK"]).default("MOCK"),
+  studyGroupId: z.string().min(1).max(128).optional(),
   timeLimitMinutes: z.number().int().min(5).max(300).optional(),
 }).strict();
 
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
-    const { examId, mode, timeLimitMinutes } =
+    const { examId, mode: requestedMode, timeLimitMinutes, studyGroupId } =
       startSchema.parse(await readLimitedJson(request, 4 * 1024));
     const exam = await prisma.exam.findFirst({
       where: { OR: [{ id: examId }, { slug: examId }, { code: examId }], isPublished: true },
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       throw new HttpError(403, "You do not have access to this exam");
     }
 
+    const mode = studyGroupId ? "PRACTICE" : requestedMode;
     const maxScore = exam.questions.reduce((sum, question) => sum + question.points, 0);
 
     // Serialize starts per user across server instances. Without this lock,
@@ -36,8 +38,14 @@ export async function POST(request: Request) {
       `;
       if (!locked.length) throw new HttpError(401, "Authentication required");
 
+      const share = studyGroupId ? await tx.studyGroupExam.findFirst({
+        where: { groupId: studyGroupId, examId: exam.id, group: { members: { some: { userId: user.id } } } },
+        select: { createdAt: true },
+      }) : null;
+      if (studyGroupId && !share) throw new HttpError(403, "Bạn không có quyền luyện đề trong nhóm này.");
       const existing = await tx.attempt.findFirst({
-        where: { userId: user.id, examId: exam.id, status: "IN_PROGRESS" },
+        where: { userId: user.id, examId: exam.id, status: "IN_PROGRESS", mode, studyGroupId: studyGroupId ?? null,
+          ...(share ? { startedAt: { gte: share.createdAt } } : {}) },
         orderBy: { startedAt: "asc" },
       });
       if (existing) return { attemptId: existing.id, reused: true };
@@ -46,7 +54,8 @@ export async function POST(request: Request) {
         data: {
           userId: user.id,
           examId: exam.id,
-          maxScore,
+          maxScore: mode === "PRACTICE" ? 0 : maxScore,
+          studyGroupId: studyGroupId ?? null,
           mode,
           timeLimitMinutes: mode === "PRACTICE" ? (timeLimitMinutes ?? exam.durationMinutes) : null,
         },

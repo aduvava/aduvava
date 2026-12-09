@@ -65,7 +65,7 @@ async function assertStatus(response: Response, expected: number, operation: str
 async function postJson(path: string, body: unknown, jar?: Jar, method = "POST") {
   return request(path, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Origin: new URL(base).origin },
     body: JSON.stringify(body),
   }, jar);
 }
@@ -405,6 +405,36 @@ async function run() {
       403, "previously completed student cannot leak answer keys after revocation");
 
 
+    console.log("SMOKE: group practice records correctness without grades or EXP");
+    const group = await prisma.studyGroup.create({ data: {
+      name: "Smoke study group", joinCode: nonce.slice(0, 10), ownerId: adminId!,
+      members: { create: [{ userId: adminId! }, { userId: studentId! }] },
+      exams: { create: { examId: privateExam.id, sharedById: adminId! } },
+    } });
+    try {
+      const before = await prisma.user.findUniqueOrThrow({ where: { id: studentId } });
+      const practice = await postJson("/api/attempts", { examId: privateExam.id, studyGroupId: group.id, mode: "MOCK" }, studentAuth.jar);
+      await assertStatus(practice, 201, "group start enforces practice mode");
+      const practiceId = (await practice.json() as { attemptId: string }).attemptId;
+      const correct = await prisma.answerOption.findFirstOrThrow({ where: { questionId: privateQuestion.id, isCorrect: true } });
+      await assertStatus(await postJson(`/api/attempts/${practiceId}/answers`, { questionId: privateQuestion.id, value: correct.id }, studentAuth.jar, "PATCH"), 200, "save group practice answer");
+      await assertStatus(await postJson(`/api/attempts/${practiceId}/submit`, {}, studentAuth.jar), 200, "submit group practice");
+      const stored = await prisma.attempt.findUniqueOrThrow({ where: { id: practiceId }, include: { answers: true } });
+      assert.equal(stored.mode, "PRACTICE");
+      assert.equal(stored.studyGroupId, group.id);
+      assert.equal(stored.status, "SUBMITTED");
+      assert.equal(stored.score, 0);
+      assert.equal(stored.maxScore, 0);
+      assert.equal(stored.answers[0]?.isCorrect, true);
+      assert.equal(await prisma.walletTransaction.count({ where: { reference: `attempt-exp-${practiceId}` } }), 0);
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).exp, before.exp);
+      await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, adminAuth.jar), 200, "owner views group analytics");
+      await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, studentAuth.jar), 404, "member cannot view private group analytics");
+    } finally {
+      await prisma.studyGroup.delete({ where: { id: group.id } });
+    }
+
+    await assertStatus(await request("/api/exams/create", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://untrusted.example" }, body: "{}" }, studentAuth.jar), 403, "reject cross-origin exam creation");
     console.log("SMOKE: creation route enforces the updated 8-MiB byte bound");
     const hugePayload = await postJson("/api/exams/create", {
       title: "Oversized exam", subjectId, educationLevel: "THCS", durationMinutes: 45,

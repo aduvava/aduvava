@@ -31,6 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       WHERE c."id" = ${id} AND c."ownerId" = ${user.id} AND ca."examId" = ${examId}
         AND m."status" = 'APPROVED' AND m."approvedAt" IS NOT NULL
         AND a."status" = 'SUBMITTED'
+        AND a."mode" = 'MOCK'
         AND a."startedAt" >= GREATEST(m."approvedAt", ca."assignedAt")
       ORDER BY a."userId", a."submittedAt" DESC NULLS LAST, a."id" DESC
     `;

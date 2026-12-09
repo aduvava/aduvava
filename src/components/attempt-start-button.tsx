@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tính giờ →" }: { examId: string; disabled?: boolean; label?: string }) {
+export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tính giờ →", defaultMode = "MOCK" }: { examId: string; disabled?: boolean; label?: string; defaultMode?: "PRACTICE" | "MOCK" }) {
   const [message, setMessage] = useState<string | null>(null);
-  const [mode, setMode] = useState<"PRACTICE" | "MOCK">("MOCK");
+  const [mode, setMode] = useState<"PRACTICE" | "MOCK">(defaultMode);
   const [minutes, setMinutes] = useState(45);
   const router = useRouter();
 
@@ -37,7 +37,7 @@ export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tí
       <div className="mb-4 grid grid-cols-2 gap-3 text-left">
         <button type="button" aria-pressed={mode === "PRACTICE"} onClick={() => setMode("PRACTICE")} className={`rounded-2xl border-2 p-4 text-sm font-bold ${mode === "PRACTICE" ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-700"}`}>
           <span className="block text-lg">📖 Luyện đề</span>
-          <span className="mt-1 block text-xs font-medium">Xem đáp án và giải thích sau mỗi câu</span>
+          <span className="mt-1 block text-xs font-medium">Xem giải thích sau mỗi câu · Không tính điểm</span>
         </button>
         <button type="button" aria-pressed={mode === "MOCK"} onClick={() => setMode("MOCK")} className={`rounded-2xl border-2 p-4 text-sm font-bold ${mode === "MOCK" ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-700"}`}>
           <span className="block text-lg">⏱️ Thi thử</span>

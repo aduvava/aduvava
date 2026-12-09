@@ -459,6 +459,7 @@ model Attempt {
   durationSeconds Int           @default(0)
   extraTimeSeconds Int           @default(0)
   mode            String        @default("MOCK")
+  studyGroupId    String?
   timeLimitMinutes Int?
   score           Float         @default(0)
   maxScore        Float         @default(0)
@@ -471,6 +472,7 @@ model Attempt {
   resultSummary ResultSummary?
 
   @@index([userId, status])
+  @@index([studyGroupId, examId, status, submittedAt])
 }
 
 model AttemptAnswer {

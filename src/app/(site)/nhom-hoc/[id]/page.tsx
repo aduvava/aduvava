@@ -62,6 +62,7 @@ export default async function StudyGroupPage({ params }: { params: Promise<{ id:
         questions: share.exam._count.questions,
         sharedBy: share.sharedBy.name || "Thành viên Educhi",
         canRemove: group.ownerId === user.id || share.sharedById === user.id,
+        canViewAnalytics: share.sharedById === user.id,
       })),
     }}
     myExams={myExams.map((exam) => ({ id: exam.id, title: exam.title, subject: exam.subject.name }))}
