@@ -20,6 +20,7 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
   const [examId, setExamId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [vipRequired, setVipRequired] = useState(false);
   const availableExams = myExams.filter((exam) => !group.exams.some((shared) => shared.id === exam.id));
 
   async function action(url: string, method: "POST" | "DELETE", body?: Record<string, string>) {
@@ -49,6 +50,7 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
   }
 
   async function startPractice(id: string) {
+    setVipRequired(false);
     setBusy(true);
     setMessage("");
     try {
@@ -57,6 +59,11 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
         body: JSON.stringify({ examId: id, mode: "PRACTICE", studyGroupId: group.id }),
       });
       const data = await response.json();
+      if (response.status === 402) {
+        setVipRequired(true);
+        setMessage(data.error || "Nâng cấp VIP để tiếp tục luyện đề.");
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "Không thể bắt đầu luyện đề.");
       router.push(`/attempts/${data.attemptId}`);
     } catch (err) {
@@ -125,6 +132,7 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
           </section>
         </div>
         {message ? <p role="status" className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700">{message}</p> : null}
+        {vipRequired ? <Link href="/vip" className="mt-3 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white hover:bg-orange-600">Nâng cấp VIP</Link> : null}
 
         <section className="mt-10">
           <h2 className="flex items-center gap-2 text-xl font-black"><BookOpen className="h-6 w-6 text-orange-500" /> Kho đề chung</h2>
