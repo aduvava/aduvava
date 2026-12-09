@@ -430,6 +430,22 @@ async function run() {
       assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).exp, before.exp);
       await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, adminAuth.jar), 200, "owner views group analytics");
       await assertStatus(await request(`/nhom-hoc/${group.id}/thong-ke/${privateExam.id}`, {}, studentAuth.jar), 404, "member cannot view private group analytics");
+      console.log("SMOKE: free exam quota is atomic across all modes");
+      const counted = await prisma.user.findUniqueOrThrow({ where: { id: studentId } });
+      assert.equal(counted.examStartedCount, 2, "resuming concurrent starts must not consume quota");
+      await prisma.user.update({ where: { id: studentId }, data: { examStartedCount: 4 } });
+      const candidates = ["MOCK", "PRACTICE"] as const;
+      const boundary = await Promise.all(candidates.map(mode =>
+        postJson("/api/attempts", { examId: privateExam.id, mode }, studentAuth.jar)));
+      assert.deepEqual(boundary.map(response => response.status).sort(), [201, 402], "only one concurrent fifth start allowed");
+      const winner = boundary.findIndex(response => response.status === 201);
+      const winnerBody = await boundary[winner].json() as { attemptId: string };
+      const resume = await postJson("/api/attempts", { examId: privateExam.id, mode: candidates[winner] }, studentAuth.jar);
+      await assertStatus(resume, 200, "resume fifth attempt without another slot");
+      assert.equal((await resume.json() as { attemptId: string }).attemptId, winnerBody.attemptId);
+      await assertStatus(await postJson("/api/attempts", { examId: privateExam.id, studyGroupId: group.id }, studentAuth.jar), 402, "group attempts use same quota");
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).examStartedCount, 5);
+
     } finally {
       await prisma.studyGroup.delete({ where: { id: group.id } });
     }
@@ -542,6 +558,9 @@ async function run() {
     await assertStatus(unlockedPro, 200, "VIP subscription unlocks PRO exam");
     const proBody = await unlockedPro.json();
     assert.ok(!JSON.stringify(proBody).includes("PRO-SECRET"), "never send PRO answer key");
+    await assertStatus(await postJson("/api/attempts", { examId: proExam.id }, studentAuth.jar), 201, "VIP bypasses exhausted free attempt quota");
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).examStartedCount, 6);
+
 
     const tamper = await postJson(`/api/admin/users/${studentId}`, { coins: 9999999 }, adminAuth.jar, "PUT");
     await assertStatus(tamper, 400, "reject mass assignment of coins");

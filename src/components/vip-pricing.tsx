@@ -55,8 +55,9 @@ const learningTools = [
   "Theo dõi lịch sử luyện tập, tích lũy EXP và xem bảng xếp hạng",
 ];
 
-const studentVipBenefits = ["Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Tạo thêm đề cá nhân sau 2 lượt miễn phí", "Thanh toán một lần, không tự gia hạn"];
+const studentVipBenefits = ["Làm đề không giới hạn (miễn phí 5 lượt trên mỗi tài khoản)", "Đề thi VIP đã xuất bản", "Lý thuyết và học liệu VIP nâng cao", "Tạo thêm đề cá nhân sau 2 lượt miễn phí", "Thanh toán một lần, không tự gia hạn"];
 const teacherVipBenefits = [
+  "Làm đề không giới hạn (miễn phí 5 lượt trên mỗi tài khoản)",
   "Mở rộng sĩ số lên " + VIP_CLASSROOM_STUDENT_LIMIT + " học sinh mỗi lớp",
   "Xuất bảng điểm từng đề ra CSV để mở bằng Excel",
   "Sử dụng công cụ lớp học, giao bài và theo dõi kết quả",
@@ -379,7 +380,7 @@ export function VipPricing({ plans, activeSubscription, referralOverview, teache
         </section>}
         <section aria-labelledby="learning-benefits-title" className="mt-7 rounded-[1.75rem] border border-orange-100 bg-white p-5 sm:p-7">
           <h2 id="learning-benefits-title" className="text-xl font-black text-slate-950">{teacherMode ? "Công cụ giảng dạy có trên Educhi" : "Công cụ học tập có trên Educhi"}</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">{teacherMode ? "Các chức năng quản lý lớp cơ bản có ở cả gói miễn phí. VIP tăng sĩ số và mở khóa xuất bảng điểm." : "Các công cụ dưới đây sử dụng được cả với đề miễn phí. VIP giúp mở khóa thêm nội dung nâng cao."}</p>
+          <p className="mt-1 text-sm leading-6 text-slate-600">{teacherMode ? "Các chức năng quản lý lớp cơ bản có ở cả gói miễn phí. VIP tăng sĩ số và mở khóa xuất bảng điểm." : "Các công cụ dưới đây dùng được trong 5 lượt làm đề miễn phí. VIP mở khóa lượt làm đề không giới hạn và nội dung nâng cao."}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(teacherMode ? teacherTools : learningTools).map((tool) => <p key={tool} className="flex gap-2.5 text-sm font-medium leading-6 text-slate-700"><Check className="mt-1 h-4 w-4 shrink-0 text-orange-600" /><span>{tool}</span></p>)}
           </div>

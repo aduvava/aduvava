@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { canAccessExam } from "@/lib/access";
+import { canAccessExam, hasActiveSubscription } from "@/lib/access";
+import { canStartExam, EXAM_ATTEMPT_LIMIT_MESSAGE } from "@/lib/exam-attempt-quota";
 import { handleRouteError, HttpError, jsonOk, requireUser } from "@/lib/api";
 import { readLimitedJson } from "@/lib/limited-json";
 
@@ -33,8 +34,8 @@ export async function POST(request: Request) {
     // concurrent tabs could both observe zero IN_PROGRESS rows and create
     // separate attempts that defeat per-exam EXP limits.
     const outcome = await prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE
+      const locked = await tx.$queryRaw<{ id: string; role: string; examStartedCount: number }[]>`
+        SELECT "id", "role", "examStartedCount" FROM "User" WHERE "id" = ${user.id} FOR UPDATE
       `;
       if (!locked.length) throw new HttpError(401, "Authentication required");
 
@@ -50,6 +51,11 @@ export async function POST(request: Request) {
       });
       if (existing) return { attemptId: existing.id, reused: true };
 
+      const account = locked[0];
+      if (!canStartExam(account.role, account.examStartedCount, await hasActiveSubscription(user.id, tx))) {
+        throw new HttpError(402, EXAM_ATTEMPT_LIMIT_MESSAGE);
+      }
+
       const attempt = await tx.attempt.create({
         data: {
           userId: user.id,
@@ -60,6 +66,7 @@ export async function POST(request: Request) {
           timeLimitMinutes: mode === "PRACTICE" ? (timeLimitMinutes ?? exam.durationMinutes) : null,
         },
       });
+      await tx.user.update({ where: { id: user.id }, data: { examStartedCount: { increment: 1 } } });
       return { attemptId: attempt.id, reused: false };
     }, { maxWait: 10000, timeout: 15000 });
 
