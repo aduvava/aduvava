@@ -78,6 +78,7 @@ export default async function ExamDetailPage({
             </span>
           </div>
 
+          {exam.ownerId === user.id ? <Link href={`/exams/my/${exam.id}/analytics`} className="mt-5 inline-flex rounded-xl border border-orange-200 bg-orange-50 px-5 py-3 text-sm font-black text-orange-700 hover:bg-orange-100">Thống kê kết quả</Link> : null}
           <div className="mt-9 rounded-[2rem] bg-slate-50 p-5 text-left sm:p-8">
             <h2 className="flex items-center gap-3 text-xl font-black text-slate-900 sm:text-2xl">
               <AlertCircle className="h-7 w-7 text-orange-500" /> Nội quy & Cấu trúc đề thi
