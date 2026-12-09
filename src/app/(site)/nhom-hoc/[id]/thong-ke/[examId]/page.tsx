@@ -43,17 +43,17 @@ export default async function GroupAnalyticsPage({ params, searchParams }: {
       <h1 className="mt-2 text-3xl font-black">Thống kê luyện đề</h1>
       <p className="mt-2 font-semibold text-slate-600">{share.exam.title}</p>
       <p className="mt-2 text-sm text-slate-500">Không tính điểm. Chỉ ghi nhận lượt luyện đã nộp và kết quả đúng/sai. Báo cáo chỉ gồm lượt bắt đầu từ nhóm này sau khi chia sẻ đề.</p>
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           ["Thành viên đã luyện", `${stats.participants}/${members.size}`],
           ["Tổng lượt luyện", stats.totalAttempts],
           ["Số đợt luyện", stats.rounds],
           ["Người làm đợt này", stats.selectedCount],
-        ].map(([label, value]) => <section key={label} className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm">
-          <p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-orange-600">{value}</p>
+        ].map(([label, value]) => <section key={label} className="rounded-lg border border-orange-100 bg-white px-3 py-2">
+          <p className="text-sm text-slate-500">{label}</p><p className="text-lg font-black text-orange-600">{value}</p>
         </section>)}
       </div>
-      <section className="mt-6 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:p-6">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-black">Đợt luyện {activeRound}</h2><p className="text-xs text-slate-500">Đợt n là lượt nộp thứ n của mỗi thành viên, mỗi người chỉ tính một lần.</p></div>
           <div className="flex items-center gap-3 text-sm font-bold">
@@ -64,9 +64,9 @@ export default async function GroupAnalyticsPage({ params, searchParams }: {
         </div>
         {stats.selectedCount === 0 ? <p className="mt-5 rounded-xl bg-slate-50 p-5 text-sm text-slate-500">Chưa có thành viên nộp lượt luyện này.</p> : <>
           <p className="mt-4 text-sm text-slate-500">Sắp xếp câu có tỷ lệ sai cao nhất. Tỷ lệ sai = số sai / số câu đã trả lời và được đánh giá; bỏ trống và tự luận chưa đánh giá được tách riêng.</p>
-          {stats.rows[0]?.wrong && stats.rows[0].wrongRate !== null ? <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900"><span className="block text-xs font-black uppercase tracking-wider">Câu có tỷ lệ sai cao nhất</span><span className="mt-1 block text-2xl font-black">Câu {stats.rows[0].position} · {pct(stats.rows[0].wrongRate)}</span><span className="mt-1 block text-sm font-semibold">{stats.rows[0].wrong}/{stats.rows[0].graded} người trả lời sai</span></p> : null}
-          <div className="mt-4 space-y-3">
-            {stats.rows.map((row, index) => <AnalyticsQuestionCard key={row.id} row={row} question={questionById.get(row.id)!} total={stats.selectedCount} names={names} initiallyOpen={index === 0} />)}
+          {stats.rows[0]?.wrong && stats.rows[0].wrongRate !== null ? <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900"><span className="block text-xs font-black uppercase tracking-wider">Câu có tỷ lệ sai cao nhất</span><span className="block text-base font-black">Câu {stats.rows[0].position} · {pct(stats.rows[0].wrongRate)}</span><span className="block text-xs font-semibold">{stats.rows[0].wrong}/{stats.rows[0].graded} người trả lời sai</span></p> : null}
+          <div className="mt-3 space-y-1.5">
+            {stats.rows.map((row) => <AnalyticsQuestionCard key={row.id} row={row} question={questionById.get(row.id)!} total={stats.selectedCount} names={names} />)}
           </div>
         </>}
       </section>
