@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tính giờ →", defaultMode = "MOCK" }: { examId: string; disabled?: boolean; label?: string; defaultMode?: "PRACTICE" | "MOCK" }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [vipRequired, setVipRequired] = useState(false);
   const [mode, setMode] = useState<"PRACTICE" | "MOCK">(defaultMode);
   const [minutes, setMinutes] = useState(45);
   const router = useRouter();
 
   async function start() {
+    setVipRequired(false);
     setMessage("Đang tạo phiên làm bài...");
     const response = await fetch("/api/attempts", {
       method: "POST",
@@ -23,7 +26,9 @@ export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tí
     }
 
     if (response.status === 402) {
-      router.push("/vip");
+      const data = await response.json();
+      setMessage(data.error ?? "Nâng cấp VIP để tiếp tục làm đề.");
+      setVipRequired(true);
       return;
     }
 
@@ -55,7 +60,8 @@ export function AttemptStartButton({ examId, disabled, label = "Bắt đầu tí
       <button disabled={disabled} onClick={start} className="rounded-2xl bg-orange-500 px-10 py-4 text-lg font-black text-white shadow-lg shadow-orange-200 transition enabled:hover:-translate-y-0.5 enabled:hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
         {label}
       </button>
-      {message ? <p className="mt-3 text-sm font-semibold text-ink/65">{message}</p> : null}
+      {message ? <p role="status" className="mt-3 text-sm font-semibold text-ink/65">{message}</p> : null}
+      {vipRequired ? <Link href="/vip" className="mt-3 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white hover:bg-orange-600">Nâng cấp VIP</Link> : null}
     </div>
   );
 }
