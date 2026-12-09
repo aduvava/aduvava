@@ -16,7 +16,7 @@ export default async function LeaderboardPage() {
 
   const [attempts, subjects, currentAccount, storeItems] = await Promise.all([
     prisma.attempt.findMany({
-      where: { status: "SUBMITTED", submittedAt: { not: null }, exam: { ownerId: null, isPublished: true } },
+      where: { status: "SUBMITTED", mode: "MOCK", submittedAt: { not: null }, exam: { ownerId: null, isPublished: true } },
       select: {
         id: true,
         userId: true,
