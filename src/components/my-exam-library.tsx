@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Lock, Save, Users } from "lucide-react";
+import { BarChart3, Check, Copy, ExternalLink, Lock, Save, Users } from "lucide-react";
 import { clsx } from "clsx";
 
 type LibraryExam = {
@@ -86,6 +86,9 @@ export function MyExamLibrary({ exams }: { exams: LibraryExam[] }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link href={`/exams/my/${exam.id}/analytics`} className="inline-flex items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-black text-orange-700 hover:bg-orange-100">
+                  <BarChart3 className="h-4 w-4" /> Thống kê kết quả
+                </Link>
                 <button type="button" onClick={() => copyLink(exam)} className="inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-sm font-black text-slate-700 hover:bg-orange-50 hover:text-orange-600">
                   <Copy className="h-4 w-4" /> Copy link
                 </button>
