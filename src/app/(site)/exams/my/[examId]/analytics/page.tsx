@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { buildPracticeAnalytics } from "@/lib/group-practice-analytics";
-import { RichContent } from "@/components/rich-content";
+import { AnalyticsQuestionCard } from "@/components/analytics-question-card";
 
 export default async function PersonalExamAnalyticsPage({ params, searchParams }: {
   params: Promise<{ examId: string }>;
@@ -15,7 +15,7 @@ export default async function PersonalExamAnalyticsPage({ params, searchParams }
   const exam = await prisma.exam.findFirst({
     where: { id: examId, ownerId: user.id },
     select: { title: true, questions: { orderBy: { position: "asc" }, select: {
-      id: true, position: true, type: true, prompt: true, answerOptions: { orderBy: { label: "asc" }, select: { id: true, label: true, isCorrect: true } },
+      id: true, position: true, type: true, prompt: true, answerOptions: { orderBy: { label: "asc" }, select: { id: true, label: true, content: true, isCorrect: true } },
     } } },
   });
   if (!exam) notFound();
@@ -67,7 +67,7 @@ export default async function PersonalExamAnalyticsPage({ params, searchParams }
           <p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-orange-600">{value}</p>
         </section>)}
       </div>
-      <section className="mt-6 rounded-2xl border border-orange-100 bg-white p-5">
+      <section className="mt-6 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-black">Đợt làm {activeRound}</h2><p className="text-xs text-slate-500">Đợt n là lượt nộp thứ n của mỗi người, mỗi người chỉ tính một lần.</p></div>
           <div className="flex items-center gap-3 text-sm font-bold">
@@ -78,24 +78,9 @@ export default async function PersonalExamAnalyticsPage({ params, searchParams }
         </div>
         {stats.selectedCount === 0 ? <p className="mt-5 rounded-xl bg-slate-50 p-5 text-sm text-slate-500">Chưa có bài nộp phù hợp với bộ lọc.</p> : <>
           <p className="mt-4 text-sm text-slate-500">Sắp xếp câu có tỷ lệ sai cao nhất. Tỷ lệ sai = số sai / số câu đã trả lời và được đánh giá; bỏ trống và tự luận chưa đánh giá được tách riêng.</p>
-          {stats.rows[0]?.wrong && stats.rows[0].wrongRate !== null ? <p className="mt-4 rounded-xl bg-orange-50 p-4 font-bold text-orange-800">Câu sai nhiều nhất theo tỷ lệ: Câu {stats.rows[0].position} · {pct(stats.rows[0].wrongRate)}</p> : null}
+          {stats.rows[0]?.wrong && stats.rows[0].wrongRate !== null ? <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900"><span className="block text-xs font-black uppercase tracking-wider">Câu có tỷ lệ sai cao nhất</span><span className="mt-1 block text-2xl font-black">Câu {stats.rows[0].position} · {pct(stats.rows[0].wrongRate)}</span><span className="mt-1 block text-sm font-semibold">{stats.rows[0].wrong}/{stats.rows[0].graded} người trả lời sai</span></p> : null}
           <div className="mt-4 space-y-3">
-            {stats.rows.map((row) => <details key={row.id} className="rounded-xl border border-slate-200 p-4">
-              <summary className="cursor-pointer font-bold">
-                <span className="mr-3">Câu {row.position}</span>
-                <span className="text-red-700">{row.wrong}/{row.graded} sai · {pct(row.wrongRate)}</span>
-                <span className="ml-3 text-xs font-normal text-slate-500">{row.answered}/{stats.selectedCount} trả lời</span>
-              </summary>
-              <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                {[[row.correct, "bg-emerald-500"], [row.wrong, "bg-red-500"], [row.pending, "bg-amber-400"], [row.skipped, "bg-slate-300"]].map(([count, color]) => <span key={String(color)} className={String(color)} style={{ width: `${Number(count) / stats.selectedCount * 100}%` }} />)}
-              </div>
-              <p className="mt-3 text-sm"><span className="text-emerald-700">Đúng: {row.correct} ({pct(row.graded ? row.correct / row.graded : null)})</span> · Sai: {row.wrong} · Bỏ trống: {row.skipped} · Chưa đánh giá: {row.pending}</p>
-              <div className="mt-4"><RichContent value={questionById.get(row.id)!.prompt} /></div>
-              {row.options.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{row.options.map((o) => <div key={o.id} className="rounded-lg bg-slate-50 p-3 text-sm">
-                {o.label}{questionById.get(row.id)!.answerOptions.find((x) => x.id === o.id)?.isCorrect ? " (đúng)" : ""}: {o.count} người · {pct(row.answered ? o.count / row.answered : null)}
-              </div>)}</div>}
-              {row.wrongUsers.length > 0 && <p className="mt-3 text-sm text-slate-600">Người trả lời sai: {row.wrongUsers.map(names).join(", ")}</p>}
-            </details>)}
+            {stats.rows.map((row, index) => <AnalyticsQuestionCard key={row.id} row={row} question={questionById.get(row.id)!} total={stats.selectedCount} names={names} initiallyOpen={index === 0} />)}
           </div>
         </>}
       </section>

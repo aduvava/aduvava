@@ -435,7 +435,14 @@ async function run() {
       for (const query of ["", "?source=outside&mode=MOCK", "?source=group&mode=PRACTICE", "?round=2"]) {
         const report = await request(analyticsPath + query, {}, adminAuth.jar);
         await assertStatus(report, 200, "creator can view filtered personal analytics");
-        assert.ok((await report.text()).includes("Thống kê kết quả đề"));
+        const markup = await report.text();
+        assert.ok(markup.includes("Thống kê kết quả đề"));
+        if (query !== "?round=2") {
+          assert.ok(markup.includes("Phân bố lựa chọn"), "report includes option distribution");
+          assert.ok(markup.includes("Đáp án đúng"), "report identifies correct answer");
+          assert.ok(markup.includes("Tỷ lệ sai"), "report highlights wrong rate");
+          assert.ok(markup.includes("Nội dung câu hỏi"), "report contains question detail");
+        }
       }
       await assertStatus(await request(analyticsPath, {}, studentAuth.jar), 404, "a learner cannot view creator analytics");
       console.log("SMOKE: free exam quota is atomic across all modes");
