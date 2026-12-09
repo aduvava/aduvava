@@ -51,7 +51,7 @@ export default async function LearningStrengthPage({
   const [profile, attemptRows] = await Promise.all([
     prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { grade: true } }),
     prisma.attempt.findMany({
-      where: { userId: user.id, status: "SUBMITTED" },
+      where: { userId: user.id, status: "SUBMITTED", mode: "MOCK" },
       orderBy: { submittedAt: "desc" },
       take: 120,
       select: {
