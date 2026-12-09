@@ -36,7 +36,7 @@ export default async function MyExamsPage() {
             <p className="mt-7 text-xs font-black uppercase tracking-[0.2em] text-orange-500">Kho cá nhân</p>
             <h1 className="mt-2 text-4xl font-black sm:text-5xl">Kho đề thi của bạn</h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-500">
-              Quản lý đề đã tạo, sao chép link chia sẻ, đặt mật khẩu và cấp quyền truy cập cho học sinh hoặc đồng đội.
+              Quản lý đề đã tạo, xem thống kê từng câu, sao chép link chia sẻ, đặt mật khẩu và cấp quyền truy cập.
             </p>
           </div>
           <Link href={canCreate ? "/exams/create" : "/vip"} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-3 text-sm font-black text-white shadow-md shadow-orange-100 hover:bg-orange-600">
