@@ -54,6 +54,7 @@ export default async function DashboardPage() {
 
   const weakSubjectIds = Array.from(
     attempts.reduce((subjects, attempt) => {
+      if (attempt.mode === "PRACTICE") return subjects;
       const ratio = attempt.maxScore > 0 ? attempt.score / attempt.maxScore : 0;
       if (ratio < 0.75) subjects.add(attempt.exam.subjectId);
       return subjects;
@@ -94,6 +95,7 @@ export default async function DashboardPage() {
   const rankingAttemptWhere = attempts.length
     ? {
         status: "SUBMITTED" as const,
+        mode: "MOCK",
         submittedAt: { not: null },
         exam: {
           ownerId: null,
@@ -111,6 +113,7 @@ export default async function DashboardPage() {
       }
     : {
         status: "SUBMITTED" as const,
+        mode: "MOCK",
         submittedAt: { not: null },
         exam: { educationLevel: "THPTQG" as const, ownerId: null },
       };
