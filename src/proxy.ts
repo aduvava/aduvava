@@ -14,6 +14,11 @@ export async function proxy(request: NextRequest) {
       headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
     });
   }
+  // Only the exact share landing endpoint is public; it never serves exam content.
+  if (/^\/exams\/share\/[a-f0-9]{32}\/?$/.test(pathname) &&
+      (request.method === "GET" || request.method === "HEAD")) {
+    return NextResponse.next();
+  }
   const isProtected = protectedPrefixes.some((prefix) => pathname.startsWith(prefix));
   const isAdminLogin = pathname.startsWith("/admin/login");
   const isAdminApi = pathname.startsWith("/api/admin/");
