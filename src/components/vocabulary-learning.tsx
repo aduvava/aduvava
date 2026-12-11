@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ArrowRight, BookOpen, Check, Layers, RotateCcw } from "lucide-react";
-import { type VocabularyLesson, type VocabularyWord, normalizeVocabularyAnswer, shuffle } from "@/lib/vocabulary";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowRight, BookOpen, Check, Layers, RotateCcw, Search, Volume2, Shuffle, ListOrdered } from "lucide-react";
+import { type VocabularyLesson, type VocabularyWord, normalizeVocabularyAnswer, shuffle, selectVocabularyWords, vocabularyKey } from "@/lib/vocabulary";
 
 type Mode = "choice" | "typing" | "flashcard" | "matching";
 const modes = [
@@ -25,20 +25,20 @@ function distinctWords(words: VocabularyWord[]) {
 }
 
 function createRounds(words: VocabularyWord[], mode: Mode) {
-  const shuffled = shuffle(words);
-  if (mode !== "matching") return shuffled.map(word => [word]);
+  if (mode !== "matching") return words.map(word => [word]);
   const rounds: VocabularyWord[][] = [];
-  for (const word of shuffled) {
-    const round = rounds.find(group => group.length < 5 && !group.some(item =>
+  for (const word of words) {
+    const last = rounds[rounds.length - 1];
+    const round = last && last.length < 5 && !last.some(item =>
       normalizeVocabularyAnswer(item.term) === normalizeVocabularyAnswer(word.term) ||
-      normalizeVocabularyAnswer(item.meaning) === normalizeVocabularyAnswer(word.meaning)));
+      normalizeVocabularyAnswer(item.meaning) === normalizeVocabularyAnswer(word.meaning)) ? last : undefined;
     if (round) round.push(word);
     else rounds.push([word]);
   }
   return rounds;
 }
 
-function Practice({ words, distractors, mode, onExit }: { words: VocabularyWord[]; distractors: VocabularyWord[]; mode: Mode; onExit: () => void }) {
+function Practice({ words, distractors, mode, onExit, speak, speaking }: { words: VocabularyWord[]; distractors: VocabularyWord[]; mode: Mode; onExit: () => void; speak: (term: string) => void; speaking: string | null }) {
   const [rounds] = useState(() => createRounds(words, mode));
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -109,10 +109,11 @@ function Practice({ words, distractors, mode, onExit }: { words: VocabularyWord[
         {revealed && word.example ? <span className="text-sm text-slate-600">{word.example}</span> : null}
         <span className="text-xs font-bold text-orange-700">Chạm để lật thẻ</span>
       </button>
+      <div className="mt-3 flex justify-center"><SpeakButton term={word.term} speak={speak} speaking={speaking} /></div>
       <div className="mt-4 grid grid-cols-2 gap-3"><button className={neutral} disabled={!revealed} onClick={next}>Chưa nhớ</button><button className={primary} disabled={!revealed} onClick={() => { setKnown(n => n + 1); next(); }}>Đã nhớ</button></div>
     </div> : <div className="mt-6">
       <p className="text-sm font-bold text-slate-500">{mode === "choice" ? "Chọn nghĩa tiếng Việt" : "Nhập từ tiếng Anh"}</p>
-      <h4 className="mt-2 break-words text-2xl font-black">{mode === "choice" ? word.term : word.meaning}</h4>
+      <div className="mt-2 flex items-center gap-2"><h4 className="break-words text-2xl font-black">{mode === "choice" ? word.term : word.meaning}</h4>{mode === "choice" ? <SpeakButton term={word.term} speak={speak} speaking={speaking} /> : null}</div>
       {mode === "choice" ? <div className="mt-4 grid gap-2 sm:grid-cols-2">{choicesByRound[index].map(choice =>
         <button key={choice} disabled={selected !== null} className={neutral + " break-words text-left " + (selected !== null && choice === word.meaning ? "!border-emerald-500 !bg-emerald-50 !text-emerald-800 !opacity-100" : selected === choice ? "!border-red-400 !bg-red-50 !text-red-800 !opacity-100" : "")} onClick={() => answer(choice, word.meaning)}>{choice}</button>
       )}</div> : <form className="mt-4 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); if (typed.trim()) answer(typed, word.term); }}>
@@ -121,7 +122,7 @@ function Practice({ words, distractors, mode, onExit }: { words: VocabularyWord[
       </form>}
       {selected !== null ? <div className="mt-4 rounded-xl bg-slate-50 p-4" aria-live="polite">
         <p className="font-black">{normalizeVocabularyAnswer(selected) === normalizeVocabularyAnswer(mode === "choice" ? word.meaning : word.term) ? "Chính xác!" : "Chưa chính xác"}</p>
-        <p className="mt-1 break-words font-semibold text-emerald-700">{word.term} — {word.meaning}</p>
+        <div className="mt-1 flex items-center gap-2"><p className="break-words font-semibold text-emerald-700">{word.term} — {word.meaning}</p>{mode === "typing" ? <SpeakButton term={word.term} speak={speak} speaking={speaking} /> : null}</div>
         {word.pronunciation ? <p className="mt-1 text-sm">{word.pronunciation}</p> : null}
         {word.example ? <p className="mt-1 text-sm">{word.example}</p> : null}
         <button className={primary + " mt-4 w-full"} onClick={next}>Câu tiếp theo</button>
@@ -186,31 +187,123 @@ function ModeArtwork({ mode }: { mode: Mode }) {
   </svg>;
 }
 
-export function VocabularyLearning({ lessons }: { lessons: VocabularyLesson[] }) {
-  const [scope, setScope] = useState("all");
+function SpeakButton({ term, speak, speaking }: { term: string; speak: (term: string) => void; speaking: string | null }) {
+  return <button type="button" aria-label={"Phát âm " + term} title={"Phát âm " + term}
+    onClick={() => speak(term)} className={"grid h-9 w-9 shrink-0 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (speaking === term ? "bg-orange-500 text-white" : "bg-sky-50 text-sky-600 hover:bg-sky-100")}>
+    <Volume2 aria-hidden="true" className="h-5 w-5" />
+  </button>;
+}
+
+export function VocabularyLearning({ lessons, progressKey }: { lessons: VocabularyLesson[]; progressKey?: string }) {
+  const [selectedIds, setSelectedIds] = useState(() => lessons.map(lesson => lesson.id));
   const [mode, setMode] = useState<Mode | null>(null);
-  const allWords = distinctWords(lessons.flatMap(lesson => lesson.words));
-  const words = scope === "all" ? allWords : lessons.find(lesson => lesson.id === scope)?.words ?? [];
+  const [limit, setLimit] = useState<number | "all">("all");
+  const [order, setOrder] = useState<"ordered" | "random">("ordered");
+  const [seed, setSeed] = useState(0);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "known" | "unknown">("all");
+  const [remembered, setRemembered] = useState<Set<string>>(() => new Set());
+  const [speaking, setSpeaking] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState("");
+  const requestId = useRef(0);
+  const storageKey = progressKey ? "educhi:vocabulary:known:v1:" + progressKey : null;
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      if (Array.isArray(saved)) setRemembered(new Set(saved.filter((value): value is string => typeof value === "string")));
+    } catch { /* Browser storage may be disabled. */ }
+  }, [storageKey]);
+
+  useEffect(() => () => {
+    requestId.current++;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
+  function toggleKnown(word: VocabularyWord) {
+    const key = vocabularyKey(word);
+    const next = new Set(remembered);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setRemembered(next);
+    if (storageKey) {
+      try { localStorage.setItem(storageKey, JSON.stringify([...next])); } catch { /* Still works for this session. */ }
+    }
+  }
+
+  function speak(term: string) {
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      setAudioError("Trình duyệt này chưa hỗ trợ phát âm. Hãy thử Chrome, Edge hoặc Safari."); return;
+    }
+    const id = ++requestId.current;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    setAudioError("");
+    const utterance = new SpeechSynthesisUtterance(term);
+    utterance.lang = "en-US";
+    const voices = synth.getVoices();
+    const voice = voices.find(v => v.localService && v.lang === "en-US") ?? voices.find(v => v.lang === "en-US") ?? voices.find(v => v.lang.toLowerCase().startsWith("en"));
+    if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+    utterance.rate = 0.85;
+    utterance.onend = () => { if (id === requestId.current) setSpeaking(null); };
+    utterance.onerror = () => { if (id === requestId.current) { setSpeaking(null); setAudioError("Không phát được âm thanh. Kiểm tra âm lượng và giọng đọc tiếng Anh của trình duyệt."); } };
+    setSpeaking(term);
+    try { synth.speak(utterance); } catch { setSpeaking(null); setAudioError("Không phát được âm thanh trên thiết bị này."); }
+  }
+
+  function stopAudio() {
+    requestId.current++;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeaking(null);
+  }
+
+  const allWords = useMemo(() => distinctWords(lessons.flatMap(lesson => lesson.words)), [lessons]);
+  const available = useMemo(() => selectVocabularyWords(lessons, selectedIds, "all"), [lessons, selectedIds]);
+  const words = useMemo(() => selectVocabularyWords(lessons, selectedIds, limit, order === "random" ? seed : undefined), [lessons, selectedIds, limit, order, seed]);
+  const allSelected = lessons.length > 0 && lessons.every(lesson => selectedIds.includes(lesson.id));
+  const knownCount = words.filter(word => remembered.has(vocabularyKey(word))).length;
+  const query = normalizeVocabularyAnswer(search);
+  const visible = words.filter(word => (!query || [word.term, word.meaning, word.pronunciation, word.example, word.partOfSpeech ?? ""].some(value => normalizeVocabularyAnswer(value).includes(query))) &&
+    (status === "all" || remembered.has(vocabularyKey(word)) === (status === "known")));
+
+  function toggleLesson(id: string) {
+    setSelectedIds(ids => id === "all" ? (allSelected ? [] : lessons.map(lesson => lesson.id)) : ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+  }
+  const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100";
   return <section>
     <h2 className="flex items-center gap-2 text-xl font-black uppercase text-orange-500"><BookOpen className="h-6 w-6" /> Học từ vựng</h2>
-    {!allWords.length ? <p className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white p-6 text-sm font-semibold text-slate-500">Chưa có dữ liệu từ vựng được xuất bản cho lớp này.</p> : mode ? <Practice words={words} distractors={allWords} mode={mode} onExit={() => setMode(null)} /> : <>
-      <div className="mt-5 rounded-2xl border border-orange-100/80 bg-white p-3.5 shadow-[0_3px_16px_rgba(194,104,28,0.05)] sm:p-5">
+    {audioError ? <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{audioError}</p> : null}
+    {!allWords.length ? <p className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white p-6 text-sm font-semibold text-slate-500">Chưa có dữ liệu từ vựng được xuất bản cho lớp này.</p> : mode ? <Practice words={words} distractors={allWords} mode={mode} onExit={() => { stopAudio(); setMode(null); }} speak={speak} speaking={speaking} /> : <>
+      <div className="mt-5 rounded-2xl border border-orange-100/80 bg-white p-3.5 shadow-sm sm:p-5">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-500"><Layers aria-hidden="true" className="h-5 w-5" /></span>
-          <div className="min-w-0">
-            <h3 className="text-base font-black text-slate-900 sm:text-lg">Chọn bài học</h3>
-            <p className="mt-0.5 text-xs font-medium text-slate-500 sm:text-sm">Chọn một bài học để bắt đầu học từ vựng.</p>
-          </div>
+          <div className="min-w-0"><h3 className="text-base font-black text-slate-900 sm:text-lg">1. Chọn bài học</h3><p className="mt-0.5 text-xs font-medium text-slate-500 sm:text-sm">Chọn một hoặc nhiều bài để học cùng lúc.</p></div>
         </div>
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.chapter + " · " + lesson.title, count: lesson.words.length }))].map(lesson => {
-            const active = scope === lesson.id;
-            return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => setScope(lesson.id)}
-              className={"flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 sm:px-4 " + (active ? "border-orange-400 bg-gradient-to-r from-orange-50 to-[#fff3df] text-orange-700 shadow-[0_3px_10px_rgba(249,115,22,0.13)]" : "border-slate-200/90 bg-white text-slate-700 shadow-sm hover:border-orange-200 hover:bg-orange-50/40")}>
+            const active = lesson.id === "all" ? allSelected : selectedIds.includes(lesson.id);
+            return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
+              className={"flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? "border-orange-400 bg-gradient-to-r from-orange-50 to-[#fff3df] text-orange-700 shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:border-orange-200")}>
               <span className="min-w-0 break-words">{lesson.title} ({lesson.count} từ)</span>
-              {active ? <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-orange-500 text-white"><Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={3} /></span> : null}
+              <span aria-hidden="true" className={"grid h-5 w-5 shrink-0 place-items-center rounded-full border " + (active ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300")}>{active ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}</span>
             </button>;
           })}
+        </div>
+        <div className="mt-4 grid gap-4 border-t border-orange-100 pt-4 sm:grid-cols-2">
+          <label className="grid gap-2 text-sm font-black text-slate-900">2. Số từ muốn học
+            <select className={field} value={String(limit)} onChange={e => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))}>
+              <option value="all">Tất cả ({available.length} từ)</option>
+              {[...new Set([5, 10, 15, 20, 30, 50, 100, ...(limit === "all" ? [] : [limit])])].sort((a,b) => a-b).map(n => <option key={n} value={n} disabled={n > available.length && n !== limit}>{n} từ</option>)}
+            </select>
+            <span className="text-xs font-medium text-slate-500">Đang chọn {words.length}/{available.length} từ</span>
+          </label>
+          <div><h3 className="text-sm font-black text-slate-900">3. Thứ tự học</h3>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" aria-pressed={order === "ordered"} onClick={() => setOrder("ordered")} className={neutral + " flex items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "ordered" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><ListOrdered className="h-4 w-4 shrink-0" /> Theo thứ tự</button>
+              <button type="button" aria-pressed={order === "random"} onClick={() => { setOrder("random"); setSeed(Math.floor(Math.random()*4294967296)); }} className={neutral + " flex items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "random" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><Shuffle className="h-4 w-4 shrink-0" /> Ngẫu nhiên</button>
+            </div>
+            {order === "random" ? <button type="button" className="mt-2 text-xs font-bold text-orange-700 underline" onClick={() => setSeed(Math.floor(Math.random()*4294967296))}>Xáo trộn lại</button> : null}
+          </div>
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
@@ -226,6 +319,30 @@ export function VocabularyLearning({ lessons }: { lessons: VocabularyLesson[] })
           </span>
         </button>)}
       </div>
+
+      <section className="mt-5 overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-sm">
+        <div className="p-3.5 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-black text-slate-900">Danh sách từ vựng ({words.length})</h3><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">Đã thuộc {knownCount}/{words.length} từ</span></div>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <label className="relative flex-1"><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input className={field + " !pl-9"} aria-label="Tìm kiếm từ vựng" value={search} onChange={e => setSearch(e.target.value)} placeholder="Tìm kiếm từ vựng..." /></label>
+            <select aria-label="Lọc theo trạng thái thuộc" className={field + " sm:!w-44"} value={status} onChange={e => setStatus(e.target.value as "all" | "known" | "unknown")}><option value="all">Tất cả</option><option value="known">Đã thuộc</option><option value="unknown">Chưa thuộc</option></select>
+          </div>
+        </div>
+        {visible.length ? <div className="sm:overflow-x-auto"><table className="block w-full table-fixed text-left text-sm sm:table sm:min-w-[680px]">
+          <thead className="hidden bg-slate-50 text-xs font-black uppercase tracking-wide text-slate-500 sm:table-header-group"><tr><th scope="col" className="w-[25%] px-4 py-3">Từ vựng</th><th scope="col" className="w-[23%] px-4 py-3">Nghĩa</th><th scope="col" className="w-[15%] px-3 py-3">Loại từ</th><th scope="col" className="px-4 py-3">Ví dụ</th><th scope="col" className="w-20 px-2 py-3 text-center">Thuộc</th></tr></thead>
+          <tbody className="block sm:table-row-group">{visible.map(word => {
+            const key = vocabularyKey(word);
+            const known = remembered.has(key);
+            return <tr key={key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 border-t border-slate-100 px-3.5 py-4 even:bg-slate-50/70 sm:table-row sm:p-0">
+              <td className="col-start-1 row-start-1 min-w-0 sm:table-cell sm:px-4 sm:py-4 sm:align-middle"><div className="flex items-center gap-2"><SpeakButton term={word.term} speak={speak} speaking={speaking}/><div className="min-w-0"><p className="break-words text-base font-black text-slate-900">{word.term}</p>{word.pronunciation ? <p className="mt-0.5 break-words text-xs font-medium text-slate-500">{word.pronunciation}</p> : null}</div></div></td>
+              <td className="col-span-2 break-words font-semibold text-slate-800 sm:table-cell sm:px-4 sm:py-4"><span className="mr-1 text-xs text-slate-500 sm:hidden">Nghĩa:</span>{word.meaning}</td>
+              <td className="col-span-2 min-w-0 sm:table-cell sm:px-3 sm:py-4"><span className="mr-1 text-xs text-slate-500 sm:hidden">Loại từ:</span>{word.partOfSpeech ? <span className="inline-block max-w-full break-words rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{word.partOfSpeech}</span> : <span className="text-xs text-slate-400">—</span>}</td>
+              <td className="col-span-2 break-words text-slate-500 sm:table-cell sm:px-4 sm:py-4"><span className="mr-1 text-xs font-bold sm:hidden">Ví dụ:</span>{word.example || "—"}</td>
+              <td className="col-start-2 row-start-1 flex flex-col items-center justify-center gap-1 sm:table-cell sm:px-2 sm:py-4 sm:text-center"><button type="button" role="switch" aria-checked={known} aria-label={"Đã thuộc " + word.term} onClick={() => toggleKnown(word)} className={"relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 " + (known ? "bg-orange-500" : "bg-slate-300")}><span className={"absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform " + (known ? "translate-x-5" : "translate-x-0")}/></button><span className="text-[10px] font-semibold text-slate-500 sm:hidden">Thuộc</span></td>
+            </tr>;
+          })}</tbody>
+        </table></div> : <p className="border-t border-slate-100 p-6 text-center text-sm font-semibold text-slate-500">{words.length ? "Không tìm thấy từ phù hợp." : "Chọn ít nhất một bài học để xem từ vựng."}</p>}
+      </section>
     </>}
   </section>;
 }
