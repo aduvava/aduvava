@@ -177,8 +177,8 @@ function HistoryModal({ history, onClose }: { history: HistoryItem[]; onClose: (
 function PriceAmount({ amount, currency }: { amount: number; currency: Currency }) {
   const isExp = currency === "EXP";
   return (
-    <span className="inline-flex items-center gap-2 font-black text-slate-900">
-      <Gem className={clsx("h-5 w-5", isExp ? "fill-blue-500 text-blue-500" : "fill-orange-400 text-orange-500")} />
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-1 text-xs font-black text-slate-900 sm:text-sm">
+      <Gem className={clsx("h-4 w-4 shrink-0", isExp ? "fill-blue-500 text-blue-500" : "fill-orange-400 text-orange-500")} />
       {amount.toLocaleString("vi-VN")} {currency}
     </span>
   );
@@ -193,7 +193,7 @@ export function Storefront({
   initialEquipped,
   initialHistory,
 }: StorefrontProps) {
-  const [category, setCategory] = useState<Category>("EQUIPMENT");
+  const [category, setCategory] = useState<Category | "all">("all");
   const [coin, setCoin] = useState(initialCoin);
   const [exp, setExp] = useState(initialExp);
   const [ownedItemIds, setOwnedItemIds] = useState(new Set(initialOwnedItemIds));
@@ -217,8 +217,8 @@ export function Storefront({
     return () => window.removeEventListener("open-store-history", openHistory);
   }, []);
 
-  const filteredItems = useMemo(() => items.filter((item) => item.category === category), [category, items]);
-  const activeCategory = categories.find((item) => item.id === category) ?? categories[0];
+  const filteredItems = useMemo(() => category === "all" ? items : items.filter((item) => item.category === category), [category, items]);
+  const activeCategory = category === "all" ? { label: "Tất cả vật phẩm", description: "Khám phá các vật phẩm đang bán trong cửa hàng Educhi." } : categories.find((item) => item.id === category) ?? categories[0];
 
   function notify(message: string) {
     setToast(message);
@@ -295,9 +295,6 @@ export function Storefront({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <Link href="/kho-do" className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-orange-200 bg-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-orange-600">
-              <PackageCheck className="h-5 w-5" /> Kho đồ của tôi ({ownedItemIds.size})
-            </Link>
             <span className="inline-flex items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm font-black text-orange-600">
               <Gem className="h-5 w-5 fill-orange-400" /> {coin.toLocaleString("vi-VN")} COIN
             </span>
@@ -311,23 +308,28 @@ export function Storefront({
         </header>
 
         <section className="mt-8">
-          <nav className="flex gap-3 overflow-x-auto pb-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-black text-slate-950 sm:text-xl">Vật phẩm cửa hàng</h2>
+            <Link href="/kho-do" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-orange-200 bg-white px-3 py-2 text-xs font-black text-orange-700 transition hover:bg-orange-50 sm:text-sm"><PackageCheck className="h-4 w-4" /> Kho đồ của tôi ({ownedItemIds.size})</Link>
+          </div>
+          <nav aria-label="Danh mục cửa hàng" className="flex gap-2 overflow-x-auto pb-3">
+            <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")} className={clsx("flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition", category === "all" ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-500 hover:border-orange-200")}><ShoppingBag className="h-4 w-4" /> Tất cả</button>
             {categories.map((item) => {
               const Icon = item.icon;
               return (
-                <button key={item.id} type="button" onClick={() => setCategory(item.id)} className={clsx("flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition", category === item.id ? "border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-200" : "border-slate-200 bg-white text-slate-500 hover:border-orange-200")}>
+                <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => setCategory(item.id)} className={clsx("flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition", category === item.id ? "border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-200" : "border-slate-200 bg-white text-slate-500 hover:border-orange-200")}>
                   <Icon className="h-4 w-4" /> {item.label}
                 </button>
               );
             })}
           </nav>
 
-          <div className="mt-5 rounded-[1.6rem] border border-orange-100 bg-white p-5 shadow-sm">
+          <div className="mt-2 rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-500">{activeCategory.label}</p>
             <p className="mt-2 text-sm font-semibold text-slate-500">{activeCategory.description}</p>
           </div>
 
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
             {filteredItems.map((item) => {
               const visual = visualStyles[item.imageKey] ?? visualStyles.orange;
               const uploadedImage = storeItemImageFile(item.metadata);
@@ -344,8 +346,8 @@ export function Storefront({
               const count = inventory[item.id] ?? 0;
 
               return (
-                <article key={item.id} className="flex min-w-0 w-full flex-col overflow-hidden rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-[0_10px_24px_rgba(72,48,26,.06)]">
-                  <div className={clsx("relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[1.25rem] bg-gradient-to-br", visual.gradient)}>
+                <article key={item.id} className="flex min-w-0 w-full flex-col overflow-hidden rounded-2xl border border-orange-100 bg-white p-2.5 shadow-[0_6px_16px_rgba(72,48,26,.06)] sm:p-3.5">
+                  <div className={clsx("relative grid aspect-[4/3] place-items-center overflow-hidden rounded-xl bg-gradient-to-br", visual.gradient)}>
                     <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,.55),transparent_28%)]" />
                     {uploadedImage ? (
                       <img
@@ -360,30 +362,30 @@ export function Storefront({
                         )}
                       />
                     ) : (
-                      <VisualIcon className={clsx("relative h-16 w-16 drop-shadow-xl", visual.text)} strokeWidth={1.4} />
+                      <VisualIcon className={clsx("relative h-11 w-11 drop-shadow-lg sm:h-14 sm:w-14", visual.text)} strokeWidth={1.4} />
                     )}
-                    {item.badge ? <span className="absolute left-0 top-0 rounded-br-2xl bg-orange-500 px-4 py-2 text-[10px] font-black uppercase text-white">{item.badge}</span> : null}
-                    {isEquipped ? <span className="absolute right-3 top-3 rounded-full bg-emerald-500 px-3 py-1.5 text-[10px] font-black uppercase text-white shadow-lg">Đang dùng</span> : null}
-                    {count && !isReusable ? <span className="absolute bottom-3 right-3 rounded-full bg-slate-950 px-3 py-1.5 text-[10px] font-black uppercase text-white">Có {count}</span> : null}
+                    {item.badge ? <span className="absolute left-0 top-0 max-w-full break-words rounded-br-xl bg-orange-500 px-2 py-1 text-[9px] font-black uppercase text-white">{item.badge}</span> : null}
+                    {isEquipped ? <span className="absolute right-1.5 top-1.5 rounded-full bg-emerald-500 px-2 py-1 text-[9px] font-black uppercase text-white shadow-lg">Đang dùng</span> : null}
+                    {count && !isReusable ? <span className="absolute bottom-1.5 right-1.5 rounded-full bg-slate-950 px-2 py-1 text-[9px] font-black uppercase text-white">Có {count}</span> : null}
                   </div>
-                  <div className="mt-5 flex items-start justify-between gap-3">
-                    <h3 className="text-lg font-black text-slate-950">{item.name}</h3>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black uppercase text-slate-500">{slotName(item)}</span>
+                  <div className="mt-3 flex flex-wrap items-start gap-1.5">
+                    <h3 className="w-full min-w-0 break-words text-sm font-black leading-snug text-slate-950 sm:text-base">{item.name}</h3>
+                    <span className="max-w-full break-words rounded-full bg-slate-100 px-2 py-1 text-[9px] font-black uppercase text-slate-500">{slotName(item)}</span>
                   </div>
-                  <p className="mt-2 min-h-12 text-sm leading-6 text-slate-400">{item.description}</p>
+                  <p className="mt-2 break-words text-xs leading-5 text-slate-500 sm:text-sm">{item.description}</p>
                   {downloadable ? (
-                    <a href={`/api/store/items/${item.id}/download`} className="mt-3 inline-flex rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-black text-blue-700 hover:bg-blue-100">
+                    <a href={`/api/store/items/${item.id}/download`} className="mt-2 block break-words rounded-lg border border-blue-200 bg-blue-50 px-2 py-2 text-xs font-black text-blue-700 hover:bg-blue-100">
                       Tải tài liệu: {String(availableFile!.originalName)}
                     </a>
                   ) : null}
-                  <div className="mt-auto flex items-center justify-between gap-4 pt-5">
+                  <div className="mt-auto flex flex-col items-stretch gap-2 pt-3 min-[1500px]:flex-row min-[1500px]:items-center min-[1500px]:justify-between">
                     <PriceAmount amount={item.price} currency={item.currency} />
                     {owned && isEquippable ? (
                       <button
                         type="button"
                         onClick={() => equip(item)}
                         disabled={isEquipped || busyId === item.id}
-                        className={clsx("rounded-2xl px-5 py-3 text-sm font-black transition", isEquipped ? "bg-emerald-50 text-emerald-600" : "bg-orange-500 text-white hover:bg-orange-600", busyId === item.id && "cursor-not-allowed bg-slate-200 text-slate-500")}
+                        className={clsx("min-h-10 rounded-xl px-3 py-2 text-xs font-black transition sm:text-sm", isEquipped ? "bg-emerald-50 text-emerald-600" : "bg-orange-500 text-white hover:bg-orange-600", busyId === item.id && "cursor-not-allowed bg-slate-200 text-slate-500")}
                       >
                         {busyId === item.id ? "Đang xử lý..." : isEquipped ? "Đang trang bị" : "Trang bị"}
                       </button>
@@ -393,7 +395,7 @@ export function Storefront({
                         onClick={() => purchase(item)}
                         disabled={(owned && isReusable) || soldOut || busyId === item.id}
                         className={clsx(
-                          "rounded-2xl px-5 py-3 text-sm font-black transition",
+                          "min-h-10 rounded-xl px-3 py-2 text-xs font-black transition sm:text-sm",
                           owned && isReusable ? "bg-emerald-50 text-emerald-600" : "bg-slate-950 text-white hover:bg-orange-500",
                           (soldOut || busyId === item.id) && "cursor-not-allowed bg-slate-200 text-slate-500",
                         )}
