@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { SubjectLearningDetail } from "@/components/subject-learning-detail";
 import { getDashboardSubjects } from "@/lib/dashboard-subjects";
+import { isEnglishSubject, parseVocabulary } from "@/lib/vocabulary";
+import { getCurrentUser } from "@/lib/auth";
+import { hasActiveSubscription } from "@/lib/access";
 
 type SubjectPageProps = {
   params: Promise<{ slug: string }>;
@@ -122,6 +125,16 @@ export default async function SubjectPage({ params, searchParams }: SubjectPageP
   }
   const displaySubjectName = visibleSubjects.find((item) => item.slug === databaseSubject.slug)?.name
     ?? databaseSubject.name;
+  const english = isEnglishSubject(databaseSubject.name, databaseSubject.slug);
+  // Never serialize unpublished or subscription-only lesson contents to unauthorized users.
+  const viewer = english ? await getCurrentUser() : null;
+  const canReadPro = viewer ? await hasActiveSubscription(viewer.id) : false;
+  const vocabularyLessons = english && viewer ? databaseSubject.theoryChapters.flatMap(chapter =>
+    chapter.lessons.filter(lesson => lesson.accessLevel === "FREE" || canReadPro).flatMap(lesson => {
+      const words = parseVocabulary(lesson.content);
+      return words.length ? [{ id: lesson.id, title: lesson.title, chapter: chapter.title, words }] : [];
+    }),
+  ) : [];
   const subjectItems = visibleSubjects.map((item) => ({
     slug: item.slug,
     name: item.name,
@@ -160,6 +173,7 @@ export default async function SubjectPage({ params, searchParams }: SubjectPageP
         units,
         theoryChapters,
       }}
+      vocabularyLessons={english ? vocabularyLessons : undefined}
       subjects={subjectItems}
       hotExams={hotExams}
       levelLabel={query.level ? levelLabels[query.level] ?? query.level : undefined}
