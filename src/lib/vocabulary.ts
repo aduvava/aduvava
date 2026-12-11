@@ -1,4 +1,4 @@
-export type VocabularyWord = { term: string; meaning: string; pronunciation: string; example: string };
+export type VocabularyWord = { term: string; meaning: string; pronunciation: string; example: string; partOfSpeech?: string };
 export type VocabularyLesson = { id: string; title: string; chapter: string; words: VocabularyWord[] };
 
 export function isEnglishSubject(name: string, slug: string) {
@@ -15,13 +15,13 @@ export function parseVocabulary(content: string): VocabularyWord[] {
   const seen = new Set<string>();
   for (const line of lines) {
     const parts = line.split(line.includes("\t") ? "\t" : "|").map(s => s.trim());
-    if (parts.length < 2 || parts.length > 4 || !parts[0] || !parts[1]) continue;
-    const [term, meaning, pronunciation = "", example = ""] = parts;
-    if (term.length > 200 || meaning.length > 500 || pronunciation.length > 200 || example.length > 1000) continue;
+    if (parts.length < 2 || parts.length > 5 || !parts[0] || !parts[1]) continue;
+    const [term, meaning, pronunciation = "", example = "", partOfSpeech = ""] = parts;
+    if (term.length > 200 || meaning.length > 500 || pronunciation.length > 200 || example.length > 1000 || partOfSpeech.length > 60) continue;
     const key = term.toLocaleLowerCase("en") + "\u0000" + meaning.toLocaleLowerCase("vi");
     if (seen.has(key)) continue;
     seen.add(key);
-    words.push({ term, meaning, pronunciation, example });
+    words.push({ term, meaning, pronunciation, example, ...(partOfSpeech ? { partOfSpeech } : {}) });
   }
   return words;
 }
@@ -37,4 +37,24 @@ export function shuffle<T>(values: readonly T[], random = Math.random): T[] {
 
 export function normalizeVocabularyAnswer(value: string) {
   return value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+}
+
+export function vocabularyKey(word: VocabularyWord) {
+  return JSON.stringify([normalizeVocabularyAnswer(word.term), normalizeVocabularyAnswer(word.meaning)]);
+}
+
+export function selectVocabularyWords(lessons: VocabularyLesson[], selected: readonly string[], limit: number | "all", randomSeed?: number) {
+  const seen = new Set<string>();
+  const words = lessons.filter(lesson => selected.includes(lesson.id)).flatMap(lesson => lesson.words).filter(word => {
+    const key = vocabularyKey(word);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  let state = randomSeed ?? 0;
+  const ordered = randomSeed === undefined ? words : shuffle(words, () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  });
+  return limit === "all" ? ordered : ordered.slice(0, Math.max(0, limit));
 }
