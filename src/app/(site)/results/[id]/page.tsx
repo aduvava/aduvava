@@ -28,8 +28,9 @@ function asNumber(value: unknown, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
-export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ResultPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ review?: string }> }) {
   const { id } = await params;
+  const wrongOnly = (await searchParams).review === "wrong";
   const user = await getCurrentUser();
   if (!user) redirect(`/login?callbackUrl=/results/${id}`);
 
@@ -90,6 +91,19 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const correctCount = attempt.exam.questions.filter((question) => hasPracticeAnswer(answers.get(question.id)?.value) && answers.get(question.id)?.isCorrect === true).length;
   const wrongCount = attempt.exam.questions.filter((question) => hasPracticeAnswer(answers.get(question.id)?.value) && answers.get(question.id)?.isCorrect === false).length;
   const pendingCount = attempt.exam.questions.length - skippedCount - correctCount - wrongCount;
+  // Only review mistakes from this submitted attempt, never the global error notebook.
+  const wrongQuestions = attempt.exam.questions.filter((question) => {
+    const answer = answers.get(question.id);
+    if (question.type === "ESSAY") {
+      if (isPractice || !manualGradeByQuestion.has(question.id)) return false;
+      return (answer?.score ?? 0) < question.points;
+    }
+    const answered = isPractice ? hasPracticeAnswer(answer?.value) : hasAnswer(question.type, answer?.value, question.answerOptions.length);
+    if (!answered) return true;
+    if (answer?.isCorrect === false) return true;
+    return !isPractice && answer?.isCorrect != null && (answer.score ?? 0) < question.points;
+  });
+  const reviewQuestions = wrongOnly ? wrongQuestions : attempt.exam.questions;
   const structure = asRecord(attempt.exam.examStructure);
   const storedVariant = typeof structure?.variantId === "string" ? structure.variantId : null;
   const assessmentVariant = storedVariant ? getAssessmentVariant(attempt.exam.specialExamTrack, storedVariant) : null;
@@ -247,16 +261,22 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         </section>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/so-loi-sai" className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-extrabold text-white hover:bg-orange-600">
-            📚 Luyện lại câu sai
+          <Link href={`/results/${attempt.id}?review=wrong#answer-review`} aria-current={wrongOnly ? "true" : undefined} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-extrabold text-white hover:bg-orange-600">
+            📚 Xem câu sai ({wrongQuestions.length})
           </Link>
           <Link href="/nang-luc" className="rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-extrabold text-orange-700 hover:bg-orange-50">
             📊 Xem điểm yếu theo chuyên đề
           </Link>
         </div>
-        <h2 className="mt-10 text-3xl font-black text-slate-900">Xem lại chi tiết</h2>
+        <div id="answer-review" className="mt-10 flex scroll-mt-32 flex-wrap items-center justify-between gap-3">
+          <h2 className="text-3xl font-black text-slate-900">{wrongOnly ? `Những câu sai (${wrongQuestions.length})` : "Xem lại chi tiết"}</h2>
+          {wrongOnly ? <Link href={`/results/${attempt.id}#answer-review`} className="rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-extrabold text-orange-700 hover:bg-orange-50">Xem lại chi tiết (tất cả)</Link> : null}
+        </div>
+        {wrongOnly && wrongQuestions.length === 0 ? (
+          <p className="mx-auto mt-6 max-w-5xl rounded-2xl border border-emerald-200 bg-emerald-50 p-5 font-semibold text-emerald-800">Không có câu sai trong các câu đã được đánh giá.</p>
+        ) : null}
         <div className="mx-auto mt-6 max-w-5xl space-y-6">
-          {attempt.exam.questions.map((question) => {
+          {reviewQuestions.map((question) => {
             const answer = answers.get(question.id);
             const isCorrect = answer?.isCorrect === true;
             const selectedValue = answer?.value;
