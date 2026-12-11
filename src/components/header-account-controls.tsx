@@ -30,6 +30,13 @@ const profileFields = [
   { key: "school", label: "Trường đang học", placeholder: "Ví dụ: THPT Nguyễn Trãi", Icon: School },
 ] as const;
 
+function AccountAvatar({ image }: { image: string | null }) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  return image && image !== failedImage
+    ? <img src={image} alt="" referrerPolicy="no-referrer" onError={() => setFailedImage(image)} className="h-full w-full object-cover" />
+    : <UserRound aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.2} />;
+}
+
 export function HeaderAccountControls({ initialExp, vipDaysLeft, activeRole, canUseAdmin, user }: HeaderAccountControlsProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -154,14 +161,14 @@ export function HeaderAccountControls({ initialExp, vipDaysLeft, activeRole, can
           aria-expanded={menuOpen}
           className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-black text-white shadow-[0_3px_13px_rgba(249,115,22,0.2)] ring-2 ring-orange-200 transition hover:scale-[1.04] hover:ring-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 sm:h-11 sm:w-11"
         >
-          {user.image ? <img src={user.image} alt="" className="h-full w-full object-cover" /> : user.initials}
+          <AccountAvatar key={user.image ?? "default-avatar"} image={user.image} />
         </button>
 
         {menuOpen ? (
           <div data-testid="header-account-menu" className="absolute right-0 top-14 z-50 w-[min(88vw,320px)] overflow-hidden rounded-[1.75rem] border border-orange-100 bg-white shadow-[0_22px_65px_rgba(15,23,42,0.18)]">
             <div className="flex items-center gap-3 border-b border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-5">
               <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 text-sm font-black text-white shadow-sm">
-                {user.image ? <img src={user.image} alt="" className="h-full w-full object-cover" /> : user.initials}
+                <AccountAvatar key={user.image ?? "default-avatar"} image={user.image} />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-black text-slate-900">{user.name}</p>
