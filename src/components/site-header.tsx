@@ -2,6 +2,7 @@
 import { getServerSession } from "next-auth";
 import { Bell, Crown, Search, ShieldCheck } from "lucide-react";
 import { authOptions } from "@/lib/auth";
+import { resolveAccountAvatar } from "@/lib/account-avatar";
 import { prisma } from "@/lib/db";
 import { ButtonLink } from "@/components/ui";
 import { MascotAvatar } from "@/components/mascot-avatar";
@@ -36,6 +37,7 @@ export async function SiteHeader() {
         where: { id: session.user.id },
         select: {
           role: true,
+          image: true,
           exp: true,
           subscriptions: {
             where: { status: "ACTIVE", endsAt: { gt: new Date() } },
@@ -193,7 +195,7 @@ export async function SiteHeader() {
             user={{
               name: session.user.name ?? "Tài khoản Educhi",
               email: session.user.email ?? "",
-              image: session.user.image ?? null,
+              image: resolveAccountAvatar(account?.image, session.user.image),
               initials,
             }}
           />
