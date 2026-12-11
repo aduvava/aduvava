@@ -9,6 +9,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { rateLimitOperation, TooManyRequestsError } from "@/lib/security-throttle";
 import { isVerifiedGoogleIdentity } from "@/lib/google-account-link";
+import { googleAvatarUrl } from "@/lib/account-avatar";
 import { resolveActiveRole } from "@/lib/roles";
 
 const loginSchema = z.object({
@@ -75,9 +76,18 @@ export const authOptions: NextAuthOptions = {
       // emails stay separate unless the user is deliberately linking accounts.
       return account?.provider !== "google" || isVerifiedGoogleIdentity(profile);
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account, profile }) {
       if (user) {
         token.id = user.id;
+        // Refresh photos only for an already authenticated, verified Google identity.
+        // Do not overwrite a separately configured non-Google account photo.
+        if (account?.provider === "google" && isVerifiedGoogleIdentity(profile)) {
+          const picture = googleAvatarUrl((profile as { picture?: unknown }).picture);
+          if (picture && (!user.image || googleAvatarUrl(user.image)) && picture !== user.image) {
+            await prisma.user.updateMany({ where: { id: user.id, image: user.image ?? null }, data: { image: picture } });
+            token.picture = picture;
+          }
+        }
         const role = (user as { role?: string }).role;
         token.role = role === "ADMIN" ? "ADMIN" : role === "TEACHER" ? "TEACHER" : "STUDENT";
       }
