@@ -174,6 +174,7 @@ export default async function SubjectPage({ params, searchParams }: SubjectPageP
         theoryChapters,
       }}
       vocabularyLessons={english ? vocabularyLessons : undefined}
+      vocabularyProgressKey={viewer ? viewer.id : undefined}
       subjects={subjectItems}
       hotExams={hotExams}
       levelLabel={query.level ? levelLabels[query.level] ?? query.level : undefined}
