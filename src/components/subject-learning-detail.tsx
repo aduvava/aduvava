@@ -9,6 +9,8 @@ import {
 import { clsx } from "clsx";
 import { MascotAvatar } from "@/components/mascot-avatar";
 import { getItemVisual } from "@/lib/subject-visuals";
+import { VocabularyLearning } from "@/components/vocabulary-learning";
+import type { VocabularyLesson } from "@/lib/vocabulary";
 
 type LearningUnit = {
   title: string;
@@ -54,6 +56,7 @@ type SubjectLearningDetailProps = {
     units: LearningUnit[];
     theoryChapters: TheoryChapterItem[];
   };
+  vocabularyLessons?: VocabularyLesson[];
   subjects: SubjectItem[];
   hotExams: HotExam[];
   levelLabel?: string;
@@ -71,6 +74,7 @@ const learningModes: Array<{ id: LearningMode; label: string; icon: typeof BookO
 
 export function SubjectLearningDetail({
   subject,
+  vocabularyLessons,
   subjects,
   hotExams,
   levelLabel,
@@ -253,7 +257,8 @@ export function SubjectLearningDetail({
             </>
           ) : null}
 
-          {mode === "theory" ? (
+          {mode === "theory" && vocabularyLessons !== undefined ? <VocabularyLearning lessons={vocabularyLessons} /> : null}
+          {mode === "theory" && vocabularyLessons === undefined ? (
             <>
               <h2 className="text-lg font-black uppercase tracking-[0.08em] text-orange-500 sm:text-xl">Học lý thuyết</h2>
               <div className="mt-6 grid gap-5 lg:grid-cols-2">
@@ -304,7 +309,7 @@ export function SubjectLearningDetail({
                 mode === item.id ? "bg-orange-500 text-white shadow-md shadow-orange-200" : "text-slate-500 hover:bg-orange-50 hover:text-orange-600",
               )}
             >
-              <Icon className="h-4 w-4" /> {item.label}
+              <Icon className="h-4 w-4 shrink-0" /> {item.id === "theory" && vocabularyLessons !== undefined ? "Học từ vựng" : item.label}
             </button>
           );
         })}
