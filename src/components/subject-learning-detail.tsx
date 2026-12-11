@@ -57,6 +57,7 @@ type SubjectLearningDetailProps = {
     theoryChapters: TheoryChapterItem[];
   };
   vocabularyLessons?: VocabularyLesson[];
+  vocabularyProgressKey?: string;
   subjects: SubjectItem[];
   hotExams: HotExam[];
   levelLabel?: string;
@@ -75,6 +76,7 @@ const learningModes: Array<{ id: LearningMode; label: string; icon: typeof BookO
 export function SubjectLearningDetail({
   subject,
   vocabularyLessons,
+  vocabularyProgressKey,
   subjects,
   hotExams,
   levelLabel,
@@ -257,7 +259,7 @@ export function SubjectLearningDetail({
             </>
           ) : null}
 
-          {mode === "theory" && vocabularyLessons !== undefined ? <VocabularyLearning lessons={vocabularyLessons} /> : null}
+          {mode === "theory" && vocabularyLessons !== undefined ? <VocabularyLearning key={subject.slug + contextQuery + (vocabularyProgressKey ?? "")} lessons={vocabularyLessons} progressKey={vocabularyProgressKey} /> : null}
           {mode === "theory" && vocabularyLessons === undefined ? (
             <>
               <h2 className="text-lg font-black uppercase tracking-[0.08em] text-orange-500 sm:text-xl">Học lý thuyết</h2>
