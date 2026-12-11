@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, FileText, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { THEORY_GRADE_OPTIONS, gradeToLevel, theorySlug } from "@/lib/theory-admin";
+import { isEnglishSubject } from "@/lib/vocabulary";
 
 type Subject = { id: string; name: string; slug: string };
 type Chapter = { id: string; subjectId: string; grade: string | null; educationLevel: string | null; title: string; description: string | null; position: number; isPublished: boolean; slug: string; _count?: { lessons: number }; subject?: Subject };
@@ -269,6 +270,7 @@ export function TheoryLessonManager() {
           </label>
           <label className={label}>Nội dung lý thuyết (có thể bỏ trống khi có PDF/Word)
             <textarea className={field} rows={7} value={content} onChange={(event) => setContent(event.target.value)} placeholder="Nhập nội dung bài, xuống dòng để tách đoạn..." />
+            {subjects.some(subject => subject.id === subjectId && isEnglishSubject(subject.name, subject.slug)) ? <span className="rounded-xl bg-orange-50 p-3 text-xs font-semibold leading-6 text-orange-800">Để tạo bài học từ vựng, dòng đầu ghi VOCABULARY. Mỗi dòng tiếp theo: từ tiếng Anh | nghĩa tiếng Việt | phiên âm (không bắt buộc) | ví dụ (không bắt buộc). Có thể dán các cột từ Excel bằng tab. Chọn đúng lớp/chương, đặt tên Unit rồi xuất bản. Bài lý thuyết cũ không bị thay đổi.</span> : null}
           </label>
           <label className={label}>Tải tệp bài lý thuyết (PDF hoặc Word .docx, tối đa 15 MB)
             <input key={fileInputKey} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="block w-full rounded-xl border border-dashed border-orange-200 bg-orange-50 px-3 py-3 text-xs font-semibold text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:font-black file:text-white" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setRemoveFile(false); }} />
