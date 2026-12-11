@@ -203,7 +203,7 @@ export function VocabularyLearning({ lessons }: { lessons: VocabularyLesson[] })
           </div>
         </div>
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.chapter === lesson.title ? lesson.title : lesson.chapter + " · " + lesson.title, count: lesson.words.length }))].map(lesson => {
+          {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.chapter + " · " + lesson.title, count: lesson.words.length }))].map(lesson => {
             const active = scope === lesson.id;
             return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => setScope(lesson.id)}
               className={"flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 sm:px-4 " + (active ? "border-orange-400 bg-gradient-to-r from-orange-50 to-[#fff3df] text-orange-700 shadow-[0_3px_10px_rgba(249,115,22,0.13)]" : "border-slate-200/90 bg-white text-slate-700 shadow-sm hover:border-orange-200 hover:bg-orange-50/40")}>
