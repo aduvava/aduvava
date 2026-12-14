@@ -32,9 +32,12 @@ async function updateResource(resource: string, id: string, body: Record<string,
         }
         // Classification-only updates do not touch questions, answers, or attempt history.
         if (Object.keys(body).length === 1 && Object.prototype.hasOwnProperty.call(body, "contentMode")) {
-          const currentType = await tx.exam.findUnique({ where: { id }, select: { type: true } });
+          const currentType = await tx.exam.findUnique({ where: { id }, select: { type: true, specialExamTrack: true } });
           if (!currentType) throw new HttpError(404, "Không tìm thấy đề thi.");
           const mode = body.contentMode as "TOPIC" | "EXAM";
+          if (currentType.specialExamTrack && mode !== "EXAM") {
+            throw new HttpError(400, "Đề ĐGNL phải thuộc mục Theo kỳ thi.");
+          }
           return tx.exam.update({ where: { id }, data: {
             contentMode: mode,
             type: typeForContentMode(mode, currentType.type),

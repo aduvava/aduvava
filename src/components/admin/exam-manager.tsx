@@ -502,7 +502,7 @@ export function ExamManager() {
                   <label className="mt-3 flex max-w-xs items-center gap-2 text-xs font-bold text-slate-700">
                     <span className="shrink-0">Phân loại:</span>
                     <select aria-label={"Phân loại " + exam.title} className={field} value={exam.contentMode} disabled={busy} onChange={(event) => void updateContentMode(exam, event.target.value as ExamContentMode)}>
-                      {EXAM_CONTENT_MODES.map((mode) => <option value={mode.value} key={mode.value}>{mode.label}</option>)}
+                      {EXAM_CONTENT_MODES.map((mode) => <option value={mode.value} key={mode.value} disabled={Boolean(exam.specialExamTrack) && mode.value === "TOPIC"}>{mode.label}</option>)}
                     </select>
                   </label>
                   {exam.educationLevel && !exam.specialExamTrack ? (

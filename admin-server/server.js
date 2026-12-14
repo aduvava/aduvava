@@ -1902,24 +1902,69 @@ async function gradeEssay(req, res, grader) {
   }
 }
 
-async function examsPage(user, notice) {
-  const [exams, subjects] = await Promise.all([
-    prisma.exam.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: { subject: true, _count: { select: { questions: true, attempts: true } } },
-    }),
+function examListParams(input) {
+  const params = new URLSearchParams();
+  const q = String(input.get("q") || "").trim().slice(0, 120);
+  const mode = String(input.get("mode") || "");
+  const grade = String(input.get("gradeFilter") || "");
+  const page = Math.max(1, Math.min(100000, Math.floor(Number(input.get("page")) || 1)));
+  if (q) params.set("q", q);
+  if (["TOPIC", "EXAM"].includes(mode)) params.set("mode", mode);
+  if (studyFlows.some((flow) => gradesForAdminExam(flow.id).includes(grade))) params.set("gradeFilter", grade);
+  if (page > 1) params.set("page", String(page));
+  return params;
+}
+
+function examListNotice(res, form, notice) {
+  const params = examListParams(form);
+  params.set("notice", notice);
+  return redirect(res, "/exams?" + params.toString() + "#danh-sach-de");
+}
+
+async function examsPage(user, notice, url) {
+  const filters = examListParams(url.searchParams);
+  const q = filters.get("q") || "";
+  const mode = filters.get("mode") || "";
+  const gradeFilter = filters.get("gradeFilter") || "";
+  const where = {
+    ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { code: { contains: q, mode: "insensitive" } }] } : {}),
+    ...(mode ? { contentMode: mode } : {}),
+    ...(gradeFilter ? { grade: gradeFilter } : {}),
+  };
+  const pageSize = 100;
+  const [total, subjects] = await Promise.all([
+    prisma.exam.count({ where }),
     prisma.subject.findMany({ orderBy: { name: "asc" } }),
   ]);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Number(filters.get("page") || 1), pages);
+  filters.set("page", String(page));
+  const exams = await prisma.exam.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: { subject: true, _count: { select: { questions: true, attempts: true } } },
+  });
+  const filterFields = [...filters.entries()].map(([key, value]) => `<input type="hidden" name="${escapeHtml(key)}" value="${escapeHtml(value)}" />`).join("");
+  const modeOptions = [{ value: "TOPIC", label: "Theo chuyên đề" }, { value: "EXAM", label: "Theo kỳ thi" }];
+  const pageUrl = (target) => {
+    const params = new URLSearchParams(filters);
+    params.set("page", String(target));
+    return "/exams?" + params.toString() + "#danh-sach-de";
+  };
   const rows = exams.map((item) =>
     row([
       `<strong>${escapeHtml(item.title)}</strong><div class="muted">${escapeHtml(item.code)}</div>`,
       escapeHtml(item.subject?.name || "-"),
       item.educationLevel && !item.specialExamTrack ? `<form class="form" method="post" action="/exams/${escapeHtml(item.id)}/grade" style="min-width:155px;gap:6px">
-        <select name="grade" aria-label="Chỉnh lớp của đề ${escapeHtml(item.title)}">${optionList([{ value: "", label: "Chưa chọn lớp" }, ...gradesForAdminExam(item.educationLevel).map((grade) => ({ value: grade, label: grade }))], item.grade || "")}</select>
+        ${filterFields}<select name="grade" aria-label="Chỉnh lớp của đề ${escapeHtml(item.title)}">${optionList([{ value: "", label: "Chưa chọn lớp" }, ...gradesForAdminExam(item.educationLevel).map((grade) => ({ value: grade, label: grade }))], item.grade || "")}</select>
         <button type="submit" class="secondary">Lưu lớp</button>
       </form>` : badge("Không áp dụng"),
-      badge(item.contentMode === "EXAM" ? "Theo kỳ thi" : "Theo chuyên đề"),
+      item.specialExamTrack && item.contentMode === "EXAM" ? badge("Theo kỳ thi") : `<form class="form" method="post" action="/exams/${escapeHtml(item.id)}/mode" style="min-width:155px;gap:6px">
+        ${filterFields}<select name="contentMode" aria-label="Phân loại đề ${escapeHtml(item.title)}">${optionList(item.specialExamTrack ? modeOptions.filter((option) => option.value === "EXAM") : modeOptions, item.contentMode)}</select>
+        <button type="submit" class="secondary">Lưu loại đề</button>
+      </form>`,
       badge(item.accessLevel),
       `${formatNumber(item._count.questions)} câu / ${formatNumber(item._count.attempts)} lượt`,
       `${item.durationMinutes} phút`,
@@ -1928,7 +1973,23 @@ async function examsPage(user, notice) {
   );
   const body = `${pageHeader("Đề thi", "Tạo đề theo cấp học, lớp/nhóm thi và môn học giống luồng học sinh trên web.", `<a class="button" href="#tao-de-theo-mon">Tạo đề mới</a>`)}
   ${examCreateForm(subjects)}
-  <div style="margin-top:18px">${table(["Đề", "Môn", "Lớp / chỉnh lớp", "Loại", "Quyền", "Thống kê", "Thời gian", "Thao tác"], rows)}</div>`;
+  <section class="card" id="danh-sach-de" style="margin-top:18px">
+    <h2>Danh sách đề thi</h2>
+    <form class="form" method="get" action="/exams#danh-sach-de" style="margin:12px 0">
+      <div class="exam-create-grid">
+        <label>Tìm đề<input name="q" value="${escapeHtml(q)}" placeholder="Tên hoặc mã đề" maxlength="120" /></label>
+        <label>Lớp / nhóm thi<select name="gradeFilter">${optionList([{ value: "", label: "Tất cả lớp" }, ...studyFlows.flatMap((flow) => gradesForAdminExam(flow.id)).map((grade) => ({ value: grade, label: grade }))], gradeFilter)}</select></label>
+        <label>Loại đề<select name="mode">${optionList([{ value: "", label: "Tất cả loại đề" }, ...modeOptions], mode)}</select></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit">Lọc đề</button><a class="button secondary" href="/exams#danh-sach-de">Xóa bộ lọc</a></div>
+    </form>
+    <div class="muted" style="margin:10px 0">${formatNumber(total)} đề · Trang ${page}/${pages}</div>
+    ${rows.length ? table(["Đề", "Môn", "Lớp / chỉnh lớp", "Loại / chỉnh loại", "Quyền", "Thống kê", "Thời gian", "Thao tác"], rows) : '<p class="muted">Không tìm thấy đề phù hợp.</p>'}
+    <div style="display:flex;gap:8px;margin-top:12px">
+      ${page > 1 ? `<a class="button secondary" href="${escapeHtml(pageUrl(page - 1))}">Trang trước</a>` : ""}
+      ${page < pages ? `<a class="button secondary" href="${escapeHtml(pageUrl(page + 1))}">Trang sau</a>` : ""}
+    </div>
+  </section>`;
   return layout({ title: "Đề thi", active: "/exams", user, notice, body });
 }
 
@@ -2899,10 +2960,10 @@ async function updateExamGrade(req, res, id) {
   const form = await readForm(req);
   const requested = String(form.get("grade") ?? "").trim();
   const exam = await prisma.exam.findUnique({ where: { id }, select: { educationLevel: true, specialExamTrack: true, examStructure: true } });
-  if (!exam) return redirect(res, `/exams?notice=${encodeURIComponent("Không tìm thấy đề thi")}`);
+  if (!exam) return examListNotice(res, form, "Không tìm thấy đề thi");
   const allowed = !exam.specialExamTrack && gradesForAdminExam(exam.educationLevel);
-  if (!allowed || (requested && !allowed.includes(requested))) {
-    return redirect(res, `/exams?notice=${encodeURIComponent("Lớp không thuộc cấp học đã chọn")}`);
+  if (!allowed || !allowed.length || (requested && !allowed.includes(requested))) {
+    return examListNotice(res, form, "Lớp không thuộc cấp học đã chọn");
   }
   const previousStructure = exam.examStructure;
   const structure = previousStructure && typeof previousStructure === "object" && !Array.isArray(previousStructure)
@@ -2911,7 +2972,29 @@ async function updateExamGrade(req, res, id) {
     where: { id },
     data: { grade: requested || null, ...(structure ? { examStructure: structure } : {}) },
   });
-  redirect(res, `/exams?notice=${encodeURIComponent("Đã cập nhật lớp, giữ nguyên câu hỏi và lượt làm")}`);
+  return examListNotice(res, form, "Đã cập nhật lớp, giữ nguyên câu hỏi và lượt làm");
+}
+
+async function updateExamContentMode(req, res, id) {
+  const form = await readForm(req);
+  const mode = String(form.get("contentMode") || "");
+  if (!["TOPIC", "EXAM"].includes(mode)) return examListNotice(res, form, "Loại đề không hợp lệ");
+  const result = await prisma.$transaction(async (tx) => {
+    const exam = await tx.exam.findUnique({ where: { id }, select: { type: true, specialExamTrack: true, examStructure: true } });
+    if (!exam) return "Không tìm thấy đề thi";
+    if (exam.specialExamTrack && mode !== "EXAM") return "Đề ĐGNL phải thuộc mục Theo kỳ thi";
+    const previous = exam.examStructure;
+    const metadata = previous && typeof previous === "object" && !Array.isArray(previous) && Object.hasOwn(previous, "contentMode")
+      ? { ...previous, contentMode: mode === "EXAM" ? "exams" : "topics", contentModeLabel: mode === "EXAM" ? "Theo kỳ thi" : "Theo chuyên đề" }
+      : undefined;
+    await tx.exam.update({ where: { id }, data: {
+      contentMode: mode,
+      type: mode === "TOPIC" ? "PRACTICE" : exam.type === "PREDICTION" ? "PREDICTION" : "MOCK",
+      ...(metadata ? { examStructure: metadata } : {}),
+    } });
+    return "Đã đổi loại đề, giữ nguyên câu hỏi và lượt làm";
+  }, { isolationLevel: "Serializable" });
+  return examListNotice(res, form, result);
 }
 
 async function deleteExam(res, id) {
@@ -3029,13 +3112,16 @@ async function router(req, res) {
   if (pathname === "/exams/create" && req.method === "POST") return createExam(req, res);
   if (pathname === "/exams/preview" && req.method === "POST") return previewExamImport(req, res);
   if (pathname === "/exams/import-office" && req.method === "POST") return importOfficeExam(req, res);
+  if (pathname.startsWith("/exams/") && pathname.endsWith("/mode") && req.method === "POST") {
+    return updateExamContentMode(req, res, pathname.split("/")[2]);
+  }
   if (pathname.startsWith("/exams/") && pathname.endsWith("/grade") && req.method === "POST") {
     return updateExamGrade(req, res, pathname.split("/")[2]);
   }
   if (pathname.startsWith("/exams/") && pathname.endsWith("/delete") && req.method === "POST") {
     return deleteExam(res, pathname.split("/")[2]);
   }
-  if (pathname === "/exams" && req.method === "GET") return sendHtml(res, await examsPage(user, notice));
+  if (pathname === "/exams" && req.method === "GET") return sendHtml(res, await examsPage(user, notice, url));
   if (pathname.startsWith("/announcements")) return redirect(res, `/store-items?notice=${encodeURIComponent("Đã thay Banner / thông báo bằng trang quản lý cửa hàng")}`);
   if (pathname === "/documents" && req.method === "GET") return sendHtml(res, await documentsPage(user, notice));
   if (pathname === "/documents/upload" && req.method === "POST") return uploadDocument(req, res, user);
