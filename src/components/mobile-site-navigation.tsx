@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NavigationPending } from "@/components/navigation-pending";
 import { usePathname } from "next/navigation";
 import {
   ClipboardList,
@@ -93,11 +94,12 @@ export function MobileSiteNavigation({
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={
-                "flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0 py-1 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 " +
+                "relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0 py-1 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 " +
                 (active ? "bg-orange-50 font-black text-orange-600" : "font-bold text-slate-600 hover:bg-orange-50 hover:text-orange-600")
               }
             >
               <Icon aria-hidden="true" className="h-4 w-4 shrink-0 sm:h-[19px] sm:w-[19px]" strokeWidth={active ? 2.6 : 2} />
+              <span className="absolute right-0.5 top-0.5"><NavigationPending /></span>
               <span className="max-w-full whitespace-nowrap text-[8px] font-bold leading-3 tracking-tight min-[400px]:text-[9px] sm:text-[10px]">{mobileLabel(item.label)}</span>
             </Link>
           );
