@@ -1,7 +1,7 @@
 ﻿import Link from "next/link";
-import { getServerSession } from "next-auth";
+import { NavigationPending } from "@/components/navigation-pending";
 import { Bell, Crown, Search, ShieldCheck } from "lucide-react";
-import { authOptions } from "@/lib/auth";
+import { getCurrentSession } from "@/lib/auth";
 import { resolveAccountAvatar } from "@/lib/account-avatar";
 import { prisma } from "@/lib/db";
 import { ButtonLink } from "@/components/ui";
@@ -31,7 +31,7 @@ function loginHrefFor(path: string) {
 }
 
 export async function SiteHeader() {
-  const session = await getServerSession(authOptions);
+  const session = await getCurrentSession();
   const account = session?.user
     ? await prisma.user.findUnique({
         where: { id: session.user.id },
@@ -140,8 +140,8 @@ export async function SiteHeader() {
         <nav className="hidden items-center gap-3 text-[12px] font-bold text-slate-600 lg:flex xl:gap-4 xl:text-[13px] 2xl:gap-5 2xl:text-sm" aria-label="Điều hướng học tập">
           {nav.map((item) => (
             <div key={item.label} className="contents">
-              <Link href={item.href} className="whitespace-nowrap transition hover:text-orange-500">
-                {item.label}
+              <Link href={item.href} className="inline-flex items-center gap-1 whitespace-nowrap transition hover:text-orange-500">
+                {item.label}<NavigationPending />
               </Link>
               {item.href === "/exams" ? <StudyToolsMenu /> : null}
             </div>

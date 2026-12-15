@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { cache } from "react";
 import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
@@ -65,6 +66,13 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   );
 }
 
+// React cache deduplicates within a server render only. Never persist auth data
+// across requests; route handlers continue to read the current database role.
+const readAccount = cache((id: string) => prisma.user.findUnique({
+  where: { id },
+  select: { id: true, name: true, email: true, image: true, role: true },
+}));
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
@@ -96,10 +104,7 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = String(token.id);
-        const stored = await prisma.user.findUnique({
-          where: { id: String(token.id) },
-          select: { role: true },
-        });
+        const stored = await readAccount(String(token.id));
         const selected = (await cookies()).get("educhi_active_role")?.value;
         session.user.role = resolveActiveRole(stored?.role, selected);
       }
@@ -108,15 +113,14 @@ export const authOptions: NextAuthOptions = {
   }
 };
 
+export const getCurrentSession = cache(() => getServerSession(authOptions));
+
 export async function getCurrentUser() {
-  const session = await getServerSession(authOptions);
+  const session = await getCurrentSession();
   if (!session?.user?.id) return null;
   // Never authorize Server Components using a potentially stale JWT role.
   // A deleted user or a revoked admin/teacher must lose access immediately.
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, name: true, email: true, image: true, role: true },
-  });
+  const user = await readAccount(session.user.id);
   if (!user) return null;
   const selected = (await cookies()).get("educhi_active_role")?.value;
   return { ...user, role: resolveActiveRole(user.role, selected) };
@@ -128,10 +132,7 @@ export async function getCurrentUser() {
  * Admin who switches to Student mode keeps their actual Admin permission.
  */
 export async function getCurrentUserEntitlement() {
-  const session = await getServerSession(authOptions);
+  const session = await getCurrentSession();
   if (!session?.user?.id) return null;
-  return prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { id: true, name: true, email: true, image: true, role: true },
-  });
+  return readAccount(session.user.id);
 }

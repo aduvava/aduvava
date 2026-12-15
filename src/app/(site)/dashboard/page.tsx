@@ -17,15 +17,16 @@ export default async function DashboardPage() {
     redirect("/onboarding?callbackUrl=/dashboard");
   }
 
-  const [inProgressAttempt, attempts, account, subjects] = await Promise.all([
+  const now = new Date();
+  const [inProgressAttempt, attempts, account, subjects, attendance] = await Promise.all([
     prisma.attempt.findFirst({
       where: { userId: user.id, status: "IN_PROGRESS" },
-      include: { exam: true },
+      select: { id: true, exam: { select: { title: true } } },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.attempt.findMany({
       where: { userId: user.id, status: "SUBMITTED" },
-      include: { exam: { include: { subject: true } } },
+      select: { examId: true, mode: true, score: true, maxScore: true, exam: { select: { subjectId: true, educationLevel: true } } },
       orderBy: { submittedAt: "desc" },
       take: 30,
     }),
@@ -37,21 +38,18 @@ export default async function DashboardPage() {
       select: { slug: true, name: true },
       orderBy: { name: "asc" },
     }),
+    getAttendance(user.id, now),
   ]);
 
   // New store selections belong to the large picture on the dashboard.
   // The legacy account-avatar field is only a read fallback for older purchases.
   const selectedImageId = account?.equippedDashboardImageId ?? account?.equippedAvatarItemId;
-  const selectedStoreItem = selectedImageId
-    ? await prisma.storeItem.findUnique({
+  const selectedStoreItemPromise = selectedImageId
+    ? prisma.storeItem.findUnique({
         where: { id: selectedImageId },
         select: { category: true, isConsumable: true, imageKey: true, name: true, metadata: true },
       })
-    : null;
-  // Admin-uploaded images previously saved in EQUIPMENT are also supported.
-  const equippedDashboardImage = selectedStoreItem && equipmentSlotFor(selectedStoreItem) === "avatar"
-    ? selectedStoreItem
-    : null;
+    : Promise.resolve(null);
 
   const weakSubjectIds = Array.from(
     attempts.reduce((subjects, attempt) => {
@@ -63,36 +61,20 @@ export default async function DashboardPage() {
   );
 
   const attemptedExamIds = attempts.map((attempt) => attempt.examId);
-  const personalizedExams = attempts.length
-    ? await prisma.exam.findMany({
+  const personalizedExamsPromise = attempts.length
+    ? prisma.exam.findMany({
         where: {
           isPublished: true,
           ownerId: null,
           id: { notIn: attemptedExamIds },
           ...(weakSubjectIds.length ? { subjectId: { in: weakSubjectIds } } : {}),
         },
-        include: { subject: true },
+        select: { id: true, title: true, durationMinutes: true, type: true, subject: { select: { name: true } } },
         orderBy: [{ createdAt: "desc" }],
         take: 4,
       })
     : [];
 
-  const fallbackExamLimit = Math.max(0, 4 - personalizedExams.length);
-  const fallbackExams = fallbackExamLimit
-    ? await prisma.exam.findMany({
-        where: {
-          isPublished: true,
-          ownerId: null,
-          id: { notIn: [...attemptedExamIds, ...personalizedExams.map((exam) => exam.id)] },
-          educationLevel: "THPTQG",
-        },
-        include: { subject: true },
-        orderBy: [{ createdAt: "desc" }],
-        take: fallbackExamLimit,
-      })
-    : [];
-
-  const recommendedExams = [...personalizedExams, ...fallbackExams];
   const rankingAttemptWhere = attempts.length
     ? {
         status: "SUBMITTED" as const,
@@ -119,12 +101,35 @@ export default async function DashboardPage() {
         exam: { educationLevel: "THPTQG" as const, ownerId: null },
       };
 
-  const rankingAttempts = await prisma.attempt.findMany({
+  const rankingAttemptsPromise = prisma.attempt.findMany({
     where: rankingAttemptWhere,
-    include: { user: true, exam: { include: { subject: true } } },
+    select: { userId: true, score: true, maxScore: true, durationSeconds: true, user: { select: { name: true } } },
     orderBy: { submittedAt: "desc" },
     take: 500,
   });
+
+  const recommendationsPromise = Promise.resolve(personalizedExamsPromise).then(async (personalizedExams) => {
+    const fallbackExamLimit = Math.max(0, 4 - personalizedExams.length);
+    const fallbackExams = fallbackExamLimit
+      ? await prisma.exam.findMany({
+          where: {
+            isPublished: true,
+            ownerId: null,
+            id: { notIn: [...attemptedExamIds, ...personalizedExams.map((exam) => exam.id)] },
+            educationLevel: "THPTQG",
+          },
+          select: { id: true, title: true, durationMinutes: true, type: true, subject: { select: { name: true } } },
+          orderBy: [{ createdAt: "desc" }],
+          take: fallbackExamLimit,
+        })
+      : [];
+    return [...personalizedExams, ...fallbackExams];
+  });
+
+  const [rankingAttempts, selectedStoreItem, recommendedExams] = await Promise.all([
+    rankingAttemptsPromise, selectedStoreItemPromise, recommendationsPromise,
+  ]);
+  const equippedDashboardImage = selectedStoreItem && equipmentSlotFor(selectedStoreItem) === "avatar" ? selectedStoreItem : null;
 
   const bestByUser = new Map<string, { name: string; score: number; durationSeconds: number }>();
   for (const attempt of rankingAttempts) {
@@ -145,14 +150,12 @@ export default async function DashboardPage() {
     .map((item, index) => ({ rank: index + 1, name: item.name, score: item.score }));
   const rankingScope = attempts.length ? "Cá nhân hóa" : "THPTQG · Tất cả môn";
 
-  const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 11 ? "Chào buổi sáng" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
   const firstName = user.name?.trim().split(/\s+/).at(-1) ?? "bạn";
   const continueLearning = inProgressAttempt
     ? { title: inProgressAttempt.exam.title, href: `/attempts/${inProgressAttempt.id}` }
     : { title: "Tìm đề luyện tập", href: "/exams" };
-  const attendance = await getAttendance(user.id, now);
 
   return (
     <StudentDashboard

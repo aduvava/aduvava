@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdminCatalogManager } from "@/components/admin/admin-catalog-manager";
 import { requireAdmin } from "@/lib/api";
 import { prisma } from "@/lib/db";
@@ -6,31 +7,35 @@ function formatDate(date: Date) {
   return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
 }
 
-export default async function AdminUsersPage() {
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ profilePage?: string | string[] }> }) {
   await requireAdmin();
-
+  const params = await searchParams;
+  const parsed = typeof params.profilePage === "string" ? Number(params.profilePage) : 1;
+  const requested = Number.isSafeInteger(parsed) ? Math.max(1, Math.min(100000, parsed)) : 1;
+  const pageSize = 30;
+  const [total, groups] = await Promise.all([
+    prisma.user.count({ where: { role: "STUDENT" } }),
+    prisma.studentProfile.groupBy({
+      by: ["grade"],
+      where: { user: { role: "STUDENT" }, AND: [
+        { grade: { not: null } }, { grade: { not: "" } },
+        { school: { not: null } }, { school: { not: "" } },
+      ] },
+      _count: { _all: true },
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requested, totalPages);
   const profiles = await prisma.user.findMany({
     where: { role: "STUDENT" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      createdAt: true,
-      profile: {
-        select: {
-          grade: true,
-          school: true,
-          updatedAt: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, email: true, profile: { select: { grade: true, school: true, updatedAt: true } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * pageSize, take: pageSize,
   });
-
-  const completedProfiles = profiles.filter((user) => user.profile && user.profile.grade && user.profile.school);
-  const gradeStats = completedProfiles.reduce<Record<string, number>>((stats, user) => {
-    const grade = user.profile?.grade?.trim() || "Chưa nhập lớp";
-    stats[grade] = (stats[grade] ?? 0) + 1;
+  const completedCount = groups.reduce((sum, group) => sum + group._count._all, 0);
+  const gradeStats = groups.reduce<Record<string, number>>((stats, group) => {
+    const grade = group.grade?.trim() || "Chưa nhập lớp";
+    stats[grade] = (stats[grade] ?? 0) + group._count._all;
     return stats;
   }, {});
 
@@ -44,19 +49,19 @@ export default async function AdminUsersPage() {
       <section className="mt-8 grid gap-4 md:grid-cols-3">
         <article className="rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-sm">
           <p className="text-sm font-extrabold text-slate-500">Tổng học sinh</p>
-          <p className="mt-2 text-3xl font-black text-slate-950">{profiles.length}</p>
+          <p className="mt-2 text-3xl font-black text-slate-950">{total}</p>
         </article>
         <article className="rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-sm">
           <p className="text-sm font-extrabold text-slate-500">Đã điền hồ sơ</p>
-          <p className="mt-2 text-3xl font-black text-orange-600">{completedProfiles.length}</p>
+          <p className="mt-2 text-3xl font-black text-orange-600">{completedCount}</p>
         </article>
         <article className="rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-sm">
           <p className="text-sm font-extrabold text-slate-500">Tỉ lệ hoàn thiện</p>
-          <p className="mt-2 text-3xl font-black text-slate-950">{profiles.length ? Math.round((completedProfiles.length / profiles.length) * 100) : 0}%</p>
+          <p className="mt-2 text-3xl font-black text-slate-950">{total ? Math.round((completedCount / total) * 100) : 0}%</p>
         </article>
       </section>
 
-      <section className="mt-6 rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-sm">
+      <section id="thong-ke-ho-so" className="mt-6 scroll-mt-24 rounded-[1.75rem] border border-orange-100 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="text-2xl font-black text-slate-950">Thống kê thông tin cá nhân</h2>
@@ -101,6 +106,13 @@ export default async function AdminUsersPage() {
               ) : null}
             </tbody>
           </table>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+          <span>Trang {page}/{totalPages} · {total} học sinh</span>
+          <div className="flex gap-2">
+            {page > 1 && <Link href={"/admin/users?profilePage=" + (page - 1) + "#thong-ke-ho-so"} className="rounded-lg border px-3 py-2 font-bold">Trang trước</Link>}
+            {page < totalPages && <Link href={"/admin/users?profilePage=" + (page + 1) + "#thong-ke-ho-so"} className="rounded-lg border px-3 py-2 font-bold">Trang sau</Link>}
+          </div>
         </div>
       </section>
 
