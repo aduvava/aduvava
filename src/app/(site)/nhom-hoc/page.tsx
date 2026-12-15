@@ -3,9 +3,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { StudyGroupsHub } from "@/components/study-groups-hub";
 
-export default async function StudyGroupsPage() {
+import { groupInvitePath, parseGroupInvite } from "@/lib/group-invite";
+
+export default async function StudyGroupsPage({ searchParams }: { searchParams: Promise<{ invite?: string | string[] }> }) {
+  const { invite } = await searchParams;
+  const code = typeof invite === "string" ? parseGroupInvite(invite, "https://educhi.xyz") : null;
   const user = await getCurrentUser();
-  if (!user) redirect("/login?callbackUrl=/nhom-hoc");
+  if (!user) redirect("/login?callbackUrl=" + encodeURIComponent(code ? groupInvitePath(code) : "/nhom-hoc"));
 
   const memberships = await prisma.studyGroupMember.findMany({
     where: { userId: user.id },
@@ -21,7 +25,7 @@ export default async function StudyGroupsPage() {
   });
 
   return (
-    <StudyGroupsHub
+    <StudyGroupsHub key={code ?? "groups"} initialInvite={code ?? ""}
       groups={memberships.map(({ group }) => ({
         id: group.id,
         name: group.name,
