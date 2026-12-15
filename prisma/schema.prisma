@@ -177,6 +177,7 @@ model User {
   storePurchases     StorePurchase[]
   coinTopups         CoinTopup[]
   notifications      Notification[]
+  dailyAttendance    DailyAttendance[]
   ownedExams         Exam[]              @relation("OwnedExams")
   examAccessGrants   ExamAccessGrant[]
   ownedClassrooms    TeacherClassroom[]
@@ -997,4 +998,13 @@ model ClassroomAssignment {
   exam        Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
   @@unique([classroomId, examId])
   @@index([examId])
+}
+
+model DailyAttendance {
+  userId    String
+  day       String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
 }
