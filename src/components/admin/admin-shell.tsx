@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NavigationPending } from "@/components/navigation-pending";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useState } from "react";
@@ -109,6 +110,7 @@ function SidebarContent({
                     <span className="admin-nav-icon"><Icon className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1"><strong>{label}</strong><small>{description}</small></span>
                     {active ? <span className="admin-nav-active-dot" /> : null}
+                    <NavigationPending />
                   </Link>
                 );
               })}
