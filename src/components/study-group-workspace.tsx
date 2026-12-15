@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { groupInvitePath } from "@/lib/group-invite";
 import { GroupChat } from "@/components/group-chat";
 import { BookOpen, Copy, LogOut, Plus, Trash2, UsersRound } from "lucide-react";
 
@@ -12,7 +11,7 @@ type SharedExam = {
   questions: number; sharedBy: string; canRemove: boolean; canViewAnalytics: boolean;
 };
 type Group = {
-  id: string; name: string; joinCode: string; isOwner: boolean;
+  id: string; name: string; inviteUrl: string; isOwner: boolean;
   currentUserId: string; members: { id: string; name: string }[]; exams: SharedExam[];
 };
 type MyExam = { id: string; title: string; subject: string };
@@ -77,7 +76,7 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(new URL(groupInvitePath(group.joinCode), window.location.origin).href);
+      await navigator.clipboard.writeText(group.inviteUrl);
       setMessage("Đã sao chép link mời.");
     } catch {
       setMessage("Không thể sao chép. Bạn có thể chọn và chép link trực tiếp.");
@@ -111,7 +110,7 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
             <h2 className="flex items-center gap-2 text-lg font-black"><UsersRound className="h-5 w-5 text-orange-500" /> Mời bạn học cùng</h2>
             <p className="mt-2 text-sm text-slate-500">Gửi link này cho bạn bè. Người nhận đăng nhập và xác nhận tham gia để xem kho đề và chat nhóm.</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <input readOnly aria-label="Link mời nhóm" value={"https://educhi.xyz" + groupInvitePath(group.joinCode)} onFocus={(event) => event.currentTarget.select()} className="w-full min-w-0 rounded-xl bg-orange-50 px-3 py-3 text-sm text-orange-800" />
+              <input readOnly aria-label="Link mời nhóm" value={group.inviteUrl} onFocus={(event) => event.currentTarget.select()} className="w-full min-w-0 rounded-xl bg-orange-50 px-3 py-3 text-sm text-orange-800" />
               <button onClick={copyLink} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-black text-white hover:bg-slate-700">
                 <Copy className="h-4 w-4" /> Sao chép link
               </button>
