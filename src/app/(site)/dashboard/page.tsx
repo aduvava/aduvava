@@ -108,26 +108,27 @@ export default async function DashboardPage() {
     take: 500,
   });
 
-  const personalizedExams = await personalizedExamsPromise;
-  const fallbackExamLimit = Math.max(0, 4 - personalizedExams.length);
-  const fallbackExamsPromise = fallbackExamLimit
-    ? prisma.exam.findMany({
-        where: {
-          isPublished: true,
-          ownerId: null,
-          id: { notIn: [...attemptedExamIds, ...personalizedExams.map((exam) => exam.id)] },
-          educationLevel: "THPTQG",
-        },
-        select: { id: true, title: true, durationMinutes: true, type: true, subject: { select: { name: true } } },
-        orderBy: [{ createdAt: "desc" }],
-        take: fallbackExamLimit,
-      })
-    : [];
+  const recommendationsPromise = Promise.resolve(personalizedExamsPromise).then(async (personalizedExams) => {
+    const fallbackExamLimit = Math.max(0, 4 - personalizedExams.length);
+    const fallbackExams = fallbackExamLimit
+      ? await prisma.exam.findMany({
+          where: {
+            isPublished: true,
+            ownerId: null,
+            id: { notIn: [...attemptedExamIds, ...personalizedExams.map((exam) => exam.id)] },
+            educationLevel: "THPTQG",
+          },
+          select: { id: true, title: true, durationMinutes: true, type: true, subject: { select: { name: true } } },
+          orderBy: [{ createdAt: "desc" }],
+          take: fallbackExamLimit,
+        })
+      : [];
+    return [...personalizedExams, ...fallbackExams];
+  });
 
-  const recommendedExams = [...personalizedExams, ...fallbackExams];
-
-  const [rankingAttempts, selectedStoreItem, fallbackExams] = await Promise.all([rankingAttemptsPromise, selectedStoreItemPromise, fallbackExamsPromise]);
-  const recommendedExams = [...personalizedExams, ...fallbackExams];
+  const [rankingAttempts, selectedStoreItem, recommendedExams] = await Promise.all([
+    rankingAttemptsPromise, selectedStoreItemPromise, recommendationsPromise,
+  ]);
   const equippedDashboardImage = selectedStoreItem && equipmentSlotFor(selectedStoreItem) === "avatar" ? selectedStoreItem : null;
 
   const bestByUser = new Map<string, { name: string; score: number; durationSeconds: number }>();
