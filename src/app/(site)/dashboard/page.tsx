@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isStudentOnboardingComplete } from "@/lib/onboarding";
 import { equipmentSlotFor } from "@/lib/store-equipment";
+import { getAttendance } from "@/lib/attendance-store";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -151,29 +152,7 @@ export default async function DashboardPage() {
   const continueLearning = inProgressAttempt
     ? { title: inProgressAttempt.exam.title, href: `/attempts/${inProgressAttempt.id}` }
     : { title: "Tìm đề luyện tập", href: "/exams" };
-  const submittedDates = new Set(
-    attempts
-      .map((attempt) => attempt.submittedAt)
-      .filter((date): date is Date => Boolean(date))
-      .map((date) => date.toISOString().slice(0, 10)),
-  );
-  let learningStreak = 0;
-  const cursor = new Date(now);
-  cursor.setUTCHours(0, 0, 0, 0);
-  if (!submittedDates.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
-  while (submittedDates.has(cursor.toISOString().slice(0, 10))) {
-    learningStreak += 1;
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-  }
-  const monday = new Date(now);
-  const day = monday.getUTCDay() || 7;
-  monday.setUTCDate(monday.getUTCDate() - day + 1);
-  monday.setUTCHours(0, 0, 0, 0);
-  const weekActivity = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setUTCDate(monday.getUTCDate() + index);
-    return submittedDates.has(date.toISOString().slice(0, 10));
-  });
+  const attendance = await getAttendance(user.id, now);
 
   return (
     <StudentDashboard
@@ -185,8 +164,7 @@ export default async function DashboardPage() {
       dashboardUploadedImage={equippedDashboardImage?.metadata && typeof equippedDashboardImage.metadata === "object" && !Array.isArray(equippedDashboardImage.metadata)
         ? String((equippedDashboardImage.metadata as Record<string, unknown>).imageFile ?? "") : null}
       dashboardImageName={equippedDashboardImage?.name ?? null}
-      learningStreak={learningStreak}
-      weekActivity={weekActivity}
+      attendance={attendance}
       continueLearning={continueLearning}
       subjects={subjects}
       exams={recommendedExams.map((exam) => ({
