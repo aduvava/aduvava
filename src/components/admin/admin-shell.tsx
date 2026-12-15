@@ -17,7 +17,6 @@ import {
   Menu,
   MessageCircleMore,
   Package,
-  PenLine,
   ShieldCheck,
   Users,
   X,
@@ -33,11 +32,9 @@ const navGroups = [
     label: "HỌC TẬP & NỘI DUNG",
     items: [
       { href: "/admin/exams", label: "Đề thi", description: "Kho đề và xuất bản", Icon: ClipboardList },
-      { href: "/admin/questions", label: "Ngân hàng câu hỏi", description: "Câu hỏi và đáp án", Icon: BookOpenCheck },
       { href: "/admin/documents", label: "Duyệt tài liệu", description: "Kiểm duyệt nội dung", Icon: FileClock },
       { href: "/admin/theory-chapters", label: "Chương lý thuyết", description: "Cấu trúc kiến thức", Icon: FileText },
       { href: "/admin/theory-lessons", label: "Bài lý thuyết", description: "Nội dung bài học", Icon: BookOpenCheck },
-      { href: "/admin/blogs", label: "Bài viết & Blog", description: "Truyền thông Educhi", Icon: PenLine },
     ],
   },
   {
@@ -52,14 +49,13 @@ const navGroups = [
   {
     label: "TÀI CHÍNH & GÓI DỊCH VỤ",
     items: [
-      { href: "/admin/plans", label: "Gói thành viên", description: "Giá và quyền lợi", Icon: ShieldCheck },
-      { href: "/admin/subscriptions", label: "Theo dõi Pro", description: "Thuê bao đang hoạt động", Icon: CreditCard },
-      { href: "/admin/payments", label: "Thanh toán", description: "Đối soát giao dịch", Icon: CreditCard },
+      { href: "/admin/pro", label: "Theo dõi Pro", description: "Gói thành viên và thanh toán", Icon: CreditCard },
     ],
   },
 ];
 
 function isActive(pathname: string, href: string) {
+  if (href === "/admin/pro" && ["/admin/plans", "/admin/subscriptions", "/admin/payments"].some((legacy) => pathname === legacy || pathname.startsWith(legacy + "/"))) return true;
   return href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
