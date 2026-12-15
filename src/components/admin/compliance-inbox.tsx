@@ -20,6 +20,7 @@ const categories = [
   { value: "", label: "Tất cả yêu cầu" },
   { value: "privacy-request", label: "Quyền dữ liệu" },
   { value: "community-report", label: "Báo cáo cộng đồng" },
+  { value: "group-chat-report", label: "Báo cáo chat nhóm" },
   { value: "service-page", label: "Liên hệ website" },
   { value: "website", label: "Yêu cầu khác" },
 ];
@@ -43,7 +44,7 @@ export function AdminComplianceInbox() {
   const [notice, setNotice] = useState("");
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
-  const messageId = selected?.source === "community-report"
+  const messageId = (selected?.source === "community-report" || selected?.source === "group-chat-report")
     ? /^Mã tin nhắn: ([a-zA-Z0-9_-]+)\n/.exec(selected.message)?.[1] ?? null
     : null;
 

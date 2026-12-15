@@ -405,6 +405,45 @@ async function run() {
       403, "previously completed student cannot leak answer keys after revocation");
 
 
+    console.log("SMOKE: group invite and chat enforce authentication, group membership and moderation");
+    const inviteCode = "ABCD2345XY";
+    const chatGroup = await prisma.studyGroup.create({ data: {
+      name: "Smoke private chat", joinCode: inviteCode, ownerId: adminId!,
+      members: { create: { userId: adminId! } },
+    } });
+    const chatPath = "/api/study-groups/" + chatGroup.id + "/chat";
+    try {
+      const invitePath = "/nhom-hoc?invite=" + inviteCode;
+      const inviteRedirect = await request(invitePath);
+      assert.ok([303, 307, 308].includes(inviteRedirect.status), "guest invitation requires login");
+      assert.ok(decodeURIComponent(inviteRedirect.headers.get("location") || "").includes(invitePath), "login preserves invitation");
+      await assertStatus(await request(chatPath), 401, "anonymous cannot read group chat");
+      await assertStatus(await request(chatPath, {}, studentAuth.jar), 404, "nonmember cannot read group chat");
+      await assertStatus(await postJson(chatPath, { message: "Blocked" }, studentAuth.jar), 404, "nonmember cannot send group chat");
+      await assertStatus(await postJson("/api/study-groups/join", { code: inviteCode }, studentAuth.jar), 200, "join using invitation token");
+      const sent = await postJson(chatPath, { message: "Smoke private message" }, studentAuth.jar);
+      await assertStatus(sent, 201, "group member sends message");
+      const messages = (await sent.json() as { messages: { id: string; text: string }[] }).messages;
+      assert.equal(messages.at(-1)?.text, "Smoke private message");
+      const messageId = messages.at(-1)!.id;
+      await assertStatus(await postJson(chatPath, { message: "Too fast" }, studentAuth.jar), 429, "limit rapid chat sends");
+      const history = await request(chatPath, {}, adminAuth.jar);
+      await assertStatus(history, 200, "owner reads group chat");
+      assert.ok((await history.text()).includes("Smoke private message"));
+      const report = await postJson(chatPath + "/report", { messageId, reason: "SPAM" }, adminAuth.jar);
+      await assertStatus(report, 200, "member can report group chat");
+      const reportId = (await report.json() as { reportId: string }).reportId;
+      try {
+        await assertStatus(await postJson("/api/admin/requests", { id: reportId, messageId }, studentAuth.jar, "DELETE"), 403, "only admin can moderate reported chat");
+        await assertStatus(await postJson("/api/admin/requests", { id: reportId, messageId }, adminAuth.jar, "DELETE"), 200, "admin can remove reported group message");
+        assert.equal(await prisma.studyGroupMessage.count({ where: { id: messageId } }), 0);
+      } finally { await prisma.leadMessage.deleteMany({ where: { id: reportId } }); }
+      await assertStatus(await postJson("/api/study-groups/" + chatGroup.id, {}, studentAuth.jar, "DELETE"), 200, "member leaves group");
+      await assertStatus(await request(chatPath, {}, studentAuth.jar), 404, "leaving revokes chat access");
+    } finally {
+      await prisma.studyGroup.delete({ where: { id: chatGroup.id } });
+    }
+
     console.log("SMOKE: group practice records correctness without grades or EXP");
     const group = await prisma.studyGroup.create({ data: {
       name: "Smoke study group", joinCode: nonce.slice(0, 10), ownerId: adminId!,

@@ -184,6 +184,7 @@ model User {
   classroomMemberships ClassroomMembership[]
   ownedStudyGroups   StudyGroup[] @relation("OwnedStudyGroups")
   studyGroupMemberships StudyGroupMember[]
+  studyGroupMessages StudyGroupMessage[]
   studyGroupShares   StudyGroupExam[]
   supportConversations SupportConversation[]
   complianceRequests LeadMessage[]
@@ -371,6 +372,7 @@ model StudyGroup {
   owner   User               @relation("OwnedStudyGroups", fields: [ownerId], references: [id], onDelete: Cascade)
   members StudyGroupMember[]
   exams   StudyGroupExam[]
+  messages StudyGroupMessage[]
 
   @@index([ownerId, createdAt])
 }
@@ -1007,4 +1009,16 @@ model DailyAttendance {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
+}
+
+model StudyGroupMessage {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  content   String   @db.VarChar(500)
+  createdAt DateTime @default(now())
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([groupId, createdAt, id])
+  @@index([userId, createdAt])
 }

@@ -3,27 +3,30 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { parseGroupInvite } from "@/lib/group-invite";
 import { BookOpen, ChevronRight, Plus, UsersRound, KeyRound } from "lucide-react";
 
 type Group = { id: string; name: string; isOwner: boolean; members: number; exams: number };
 
-export function StudyGroupsHub({ groups }: { groups: Group[] }) {
+export function StudyGroupsHub({ groups, initialInvite = "" }: { groups: Group[]; initialInvite?: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialInvite);
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent, action: "create" | "join") {
     event.preventDefault();
     if (busy) return;
+    const inviteCode = action === "join" ? parseGroupInvite(code, window.location.origin) : null;
+    if (action === "join" && !inviteCode) { setError("Link mời hoặc mã nhóm không hợp lệ."); return; }
     setBusy(action);
     setError("");
     try {
       const response = await fetch(action === "create" ? "/api/study-groups" : "/api/study-groups/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action === "create" ? { name: name.trim() } : { code: code.trim().toUpperCase() }),
+        body: JSON.stringify(action === "create" ? { name: name.trim() } : { code: inviteCode }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Không thể thực hiện yêu cầu.");
@@ -52,6 +55,7 @@ export function StudyGroupsHub({ groups }: { groups: Group[] }) {
           điểm và lịch sử làm bài của mỗi người vẫn độc lập.
         </p>
 
+        {initialInvite && <p className="mt-4 rounded-xl bg-orange-100 p-4 text-sm font-bold text-orange-800">Bạn có lời mời tham gia nhóm. Bấm Tham gia nhóm để xác nhận.</p>}
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <form onSubmit={(e) => submit(e, "create")} className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="flex items-center gap-2 text-lg font-black"><Plus className="h-5 w-5 text-orange-500" /> Tạo nhóm mới</h2>
@@ -67,12 +71,12 @@ export function StudyGroupsHub({ groups }: { groups: Group[] }) {
           </form>
           <form onSubmit={(e) => submit(e, "join")} className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="flex items-center gap-2 text-lg font-black"><KeyRound className="h-5 w-5 text-orange-500" /> Vào nhóm bạn bè</h2>
-            <p className="mt-2 text-sm text-slate-500">Nhập mã mời do người trong nhóm gửi.</p>
-            <label className="mt-4 block text-sm font-bold" htmlFor="group-code">Mã nhóm (10 ký tự)</label>
-            <input id="group-code" value={code} maxLength={10} minLength={10} required
-              autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="VD: ABCD2345XY"
-              className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-mono tracking-widest outline-none focus:border-orange-400" />
+            <p className="mt-2 text-sm text-slate-500">Dán link mời do thành viên gửi.</p>
+            <label className="mt-4 block text-sm font-bold" htmlFor="group-code">Link mời tham gia nhóm</label>
+            <input id="group-code" value={code} maxLength={512} required
+              autoCapitalize="none" onChange={(e) => setCode(e.target.value)}
+              placeholder="https://educhi.xyz/nhom-hoc?invite=..."
+              className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400" />
             <button disabled={busy !== null} className="mt-4 w-full rounded-xl bg-slate-900 px-5 py-3 font-black text-white hover:bg-slate-700 disabled:opacity-60">
               {busy === "join" ? "Đang tham gia..." : "Tham gia nhóm"}
             </button>
@@ -85,7 +89,7 @@ export function StudyGroupsHub({ groups }: { groups: Group[] }) {
         </div>
         {groups.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center text-slate-500">
-            Chưa có nhóm nào. Hãy tạo nhóm hoặc nhập mã mời để bắt đầu.
+            Chưa có nhóm nào. Hãy tạo nhóm hoặc dán link mời để bắt đầu.
           </div>
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
