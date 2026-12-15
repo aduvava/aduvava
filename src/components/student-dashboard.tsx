@@ -430,6 +430,8 @@ export function StudentDashboard({
   const showingSpecialExams = activeGroup === "national-exam" && activeClass === "Kỳ thi riêng";
   const [activeSubject, setActiveSubject] = useState(getDashboardSubjects(subjects, defaultClass.groupId)[0]?.slug ?? "");
   const [communityMessages, setCommunityMessages] = useState<CommunityMessage[]>([]);
+  const communityListRef = useRef<HTMLDivElement>(null);
+  const followCommunityRef = useRef(true);
   const [communityDraft, setCommunityDraft] = useState("");
   const [replyTarget, setReplyTarget] = useState<CommunityMessage | null>(null);
   const [reportTargetId, setReportTargetId] = useState<string | null>(null);
@@ -473,6 +475,13 @@ export function StudentDashboard({
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const list = communityListRef.current;
+    if (!communityLoading && list && followCommunityRef.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [communityMessages, communityLoading]);
+
   async function sendCommunityReport() {
     if (!reportTargetId || reportSending) return;
     setReportSending(true);
@@ -505,6 +514,7 @@ export function StudentDashboard({
       });
       const data = await response.json() as { messages?: CommunityMessage[]; error?: string };
       if (!response.ok) throw new Error(data.error || "Không gửi được tin nhắn.");
+      followCommunityRef.current = true;
       setCommunityMessages(data.messages || []);
       setCommunityDraft("");
       setReplyTarget(null);
@@ -649,7 +659,7 @@ export function StudentDashboard({
         </section>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-          <section className="rounded-[2.25rem] border border-orange-100/80 bg-white p-4 shadow-[0_10px_28px_rgba(81,52,24,0.055)] sm:p-5">
+          <section id="cong-dong" className="scroll-mt-24 rounded-[2.25rem] border border-orange-100/80 bg-white p-4 shadow-[0_10px_28px_rgba(81,52,24,0.055)] sm:p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-orange-500">Cộng đồng</p>
@@ -657,7 +667,10 @@ export function StudentDashboard({
               </div>
               <span className="grid h-10 w-10 place-items-center rounded-[1.15rem] bg-orange-50 text-orange-500"><MessageCircleMore className="h-5 w-5" /></span>
             </div>
-            <div className="mt-5 max-h-[360px] space-y-3 overflow-y-auto pr-1">
+            <div ref={communityListRef} onScroll={(event) => {
+              const list = event.currentTarget;
+              followCommunityRef.current = list.scrollHeight - list.scrollTop - list.clientHeight <= 64;
+            }} className="mt-5 max-h-[360px] space-y-3 overflow-y-auto pr-1">
               {communityLoading ? <p className="text-sm text-slate-400">Đang tải tin nhắn...</p> : null}
               {!communityLoading && communityMessages.length === 0 ? <p className="text-sm text-slate-400">Chưa có tin nhắn. Hãy bắt đầu cuộc trò chuyện!</p> : null}
               {communityMessages.map((message, index) => (
