@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { groupInvitePath } from "@/lib/group-invite";
+import { GroupChat } from "@/components/group-chat";
 import { BookOpen, Copy, LogOut, Plus, Trash2, UsersRound } from "lucide-react";
 
 type SharedExam = {
@@ -73,12 +75,12 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
     }
   }
 
-  async function copyCode() {
+  async function copyLink() {
     try {
-      await navigator.clipboard.writeText(group.joinCode);
-      setMessage("Đã sao chép mã mời.");
+      await navigator.clipboard.writeText(new URL(groupInvitePath(group.joinCode), window.location.origin).href);
+      setMessage("Đã sao chép link mời.");
     } catch {
-      setMessage("Không thể sao chép. Bạn có thể chọn và chép mã trực tiếp.");
+      setMessage("Không thể sao chép. Bạn có thể chọn và chép link trực tiếp.");
     }
   }
 
@@ -107,14 +109,14 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
         <div className="mt-7 grid gap-4 md:grid-cols-[1.3fr_1fr]">
           <section className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="flex items-center gap-2 text-lg font-black"><UsersRound className="h-5 w-5 text-orange-500" /> Mời bạn học cùng</h2>
-            <p className="mt-2 text-sm text-slate-500">Gửi mã này cho bạn bè đã có tài khoản Educhi. Chỉ người tham gia nhóm mới thấy kho đề chung.</p>
+            <p className="mt-2 text-sm text-slate-500">Gửi link này cho bạn bè. Người nhận đăng nhập và xác nhận tham gia để xem kho đề và chat nhóm.</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <code className="rounded-xl bg-orange-50 px-4 py-3 text-lg font-black tracking-widest text-orange-700">{group.joinCode}</code>
-              <button onClick={copyCode} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-black text-white hover:bg-slate-700">
-                <Copy className="h-4 w-4" /> Sao chép mã
+              <input readOnly aria-label="Link mời nhóm" value={"https://educhi.xyz" + groupInvitePath(group.joinCode)} onFocus={(event) => event.currentTarget.select()} className="w-full min-w-0 rounded-xl bg-orange-50 px-3 py-3 text-sm text-orange-800" />
+              <button onClick={copyLink} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-black text-white hover:bg-slate-700">
+                <Copy className="h-4 w-4" /> Sao chép link
               </button>
             </div>
-            <p className="mt-4 text-xs text-slate-500">Tối đa 100 thành viên/nhóm. Không chia sẻ mã công khai nếu đề chỉ dành cho bạn bè.</p>
+            <p className="mt-4 text-xs text-slate-500">Tối đa 100 thành viên/nhóm. Không chia sẻ link công khai nếu đề chỉ dành cho bạn bè.</p>
           </section>
           <section className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="flex items-center gap-2 text-lg font-black"><Plus className="h-5 w-5 text-orange-500" /> Góp đề vào nhóm</h2>
@@ -133,6 +135,8 @@ export function StudyGroupWorkspace({ group, myExams }: { group: Group; myExams:
         </div>
         {message ? <p role="status" className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700">{message}</p> : null}
         {vipRequired ? <Link href="/vip" className="mt-3 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-black text-white hover:bg-orange-600">Nâng cấp VIP</Link> : null}
+
+        <GroupChat key={group.id} groupId={group.id} />
 
         <section className="mt-10">
           <h2 className="flex items-center gap-2 text-xl font-black"><BookOpen className="h-6 w-6 text-orange-500" /> Kho đề chung</h2>
