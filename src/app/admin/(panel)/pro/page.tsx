@@ -3,7 +3,7 @@ import { CreditCard, ReceiptText, ShieldCheck } from "lucide-react";
 import { clsx } from "clsx";
 import { PlanManager } from "@/components/admin/plan-manager";
 import { PaymentManager } from "@/components/admin/payment-manager";
-import { AdminResourceManager } from "@/components/admin/admin-resource-manager";
+import { SubscriptionOverview } from "@/components/admin/subscription-overview";
 
 const tabs = [
   { key: "subscriptions", label: "Theo dõi Pro", description: "Gói đang hoạt động và hết hạn", Icon: ShieldCheck },
@@ -12,9 +12,10 @@ const tabs = [
 ] as const;
 
 export default async function AdminProPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; q?: string | string[]; status?: string | string[]; page?: string | string[] }>;
 }) {
-  const requested = (await searchParams).tab;
+  const params = await searchParams;
+  const requested = params.tab;
   const active = tabs.find((tab) => tab.key === requested)?.key ?? "subscriptions";
 
   return (
@@ -48,7 +49,7 @@ export default async function AdminProPage({ searchParams }: {
       ) : (
         <section aria-label="Theo dõi Pro" className="space-y-4">
           <p className="text-sm text-ink/65">Theo dõi thuê bao; chỉ kích hoạt gói sau khi giao dịch đã được đối soát.</p>
-          <AdminResourceManager resource="subscriptions" defaultPayload={{ userId: "", planId: "", status: "ACTIVE", startsAt: "", endsAt: "" }} />
+          <SubscriptionOverview query={params.q} status={params.status} page={params.page} />
         </section>
       )}
     </main>
