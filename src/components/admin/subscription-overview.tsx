@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Form from "next/form";
 import type { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/api";
 import { prisma } from "@/lib/db";
@@ -80,14 +81,14 @@ export async function SubscriptionOverview({ query, status, page }: {
           <div><h2 className="text-xl font-black text-slate-900">Danh sách thuê bao Pro</h2><p className="mt-1 text-xs text-slate-500">{number(total)} gói phù hợp · Giờ Việt Nam</p></div>
           <Link href="/admin/users" className="rounded-xl border border-orange-200 px-3 py-2 text-xs font-bold text-orange-700">Quản lý người dùng</Link>
         </div>
-        <form action="/admin/pro" method="GET" className="my-4 flex flex-wrap gap-2">
+        <Form action="/admin/pro" className="my-4 flex flex-wrap gap-2">
           <input name="q" defaultValue={q} maxLength={120} aria-label="Tìm thuê bao" placeholder="Tìm tên, email hoặc tên gói..." className="min-w-0 flex-1 basis-48 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900" />
           <select name="status" defaultValue={filter} aria-label="Lọc trạng thái" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900">
             {filters.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
           <button className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white" type="submit">Tìm kiếm</button>
           <Link href="/admin/pro" className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600">Đặt lại</Link>
-        </form>
+        </Form>
         <div className="overflow-x-auto rounded-xl border border-slate-100">
           <table className="w-full min-w-[760px] text-left text-sm text-slate-800">
             <thead className="bg-slate-50 text-xs font-bold text-slate-500">
