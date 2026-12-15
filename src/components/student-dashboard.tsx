@@ -16,6 +16,7 @@ import { getItemVisual } from "@/lib/subject-visuals";
 import { specialExamTracks } from "@/lib/special-exam-tracks";
 import { communityReportOptions, type CommunityReportType } from "@/lib/compliance-requests";
 import { getDefaultDashboardClass } from "@/lib/default-dashboard-class";
+import type { AttendanceSummary } from "@/lib/attendance";
 
 type ExamItem = {
   id: string;
@@ -43,8 +44,7 @@ type DashboardProps = {
   dashboardImageKey: string | null;
   dashboardImageName: string | null;
   dashboardUploadedImage?: string | null;
-  learningStreak: number;
-  weekActivity: boolean[];
+  attendance: AttendanceSummary;
   continueLearning: { title: string; href: string };
   subjects: DashboardSubject[];
   exams: ExamItem[];
@@ -148,44 +148,89 @@ function DashboardImageCard({ imageKey, imageName, uploadedImage }: { imageKey: 
   );
 }
 
-function StreakCard({ learningStreak, weekActivity }: { learningStreak: number; weekActivity: boolean[] }) {
+function StreakCard({ initial }: { initial: AttendanceSummary }) {
+  const [attendance, setAttendance] = useState(initial);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const busy = useRef(false);
+  const version = useRef(0);
   const days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      if (busy.current || document.visibilityState !== "visible") return;
+      const requestVersion = ++version.current;
+      try {
+        const response = await fetch("/api/attendance", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json() as AttendanceSummary;
+        if (active && version.current === requestVersion && !busy.current) setAttendance(data);
+      } catch { /* Keep the last confirmed status on a transient network failure. */ }
+    }
+    const timer = setInterval(() => void refresh(), 60_000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    void refresh();
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
+
+  async function checkIn() {
+    if (busy.current || attendance.checkedToday) return;
+    busy.current = true;
+    version.current += 1;
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/attendance", { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error("Không thể điểm danh. Hãy thử lại.");
+      setAttendance(await response.json() as AttendanceSummary);
+    } catch {
+      setError("Chưa xác nhận điểm danh. Thử lại nhé!");
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
   return (
-    <section className="relative h-[210px] min-w-0 overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-orange-500 to-[#ff6508] p-4 text-white shadow-[0_10px_22px_rgba(249,115,22,0.14)] sm:h-[190px]">
-      <div aria-hidden="true" className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10" />
-      <div aria-hidden="true" className="absolute -bottom-10 -left-8 h-28 w-28 rounded-full bg-amber-300/15" />
-      <div className="relative flex h-full flex-col">
-        <div className="flex items-center gap-2">
-          <Flame className="h-5 w-5 fill-orange-100 text-orange-100" />
-          <p className="text-xs font-extrabold tracking-[0.14em] text-orange-50">CHUỖI NGÀY HỌC</p>
-        </div>
-        <p className="mt-1.5 flex items-end gap-1.5 text-2xl font-black tracking-tight">
-          {learningStreak} <span className="mb-0.5 text-lg">ngày</span>
-        </p>
-        <div className="mt-3 grid min-w-0 grid-cols-7 gap-1">
-          {days.map((day, index) => {
-            const complete = weekActivity[index] === true;
-            const today = index === (new Date().getDay() || 7) - 1;
-            return (
-              <div key={day} className="min-w-0 text-center">
-                <div className={clsx(
-                  "mx-auto grid h-8 w-8 place-items-center rounded-full border text-[11px] font-black transition min-[375px]:h-10 min-[375px]:w-10 sm:h-9 sm:w-9",
-                  complete && "border-white bg-white text-orange-600 shadow-sm",
-                  today && !complete && "border-white bg-white/20 text-white",
-                  !today && !complete && "border-white/40 bg-white/10 text-white",
-                )}>
-                  {complete ? <Check className="h-5 w-5" /> : day}
-                </div>
-                <span className="mt-1 block text-[10px] font-bold text-orange-50">{day}</span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-auto pt-2 text-center text-xs font-semibold text-orange-50">
-          Tính từ các bài thi đã nộp
-        </p>
+    <section className="relative flex h-[210px] min-w-0 flex-col rounded-[1.5rem] border border-orange-200 bg-gradient-to-br from-white via-orange-50 to-amber-50 p-3.5 shadow-[0_10px_22px_rgba(249,115,22,0.10)] sm:h-[190px]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-black tracking-wide text-slate-800">ĐIỂM DANH HẰNG NGÀY</p>
+        <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-700">Streak</span>
       </div>
+      <div className="mt-1 flex items-center gap-2">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-orange-100 text-orange-600"><Flame className="h-6 w-6 fill-orange-500" /></span>
+        <div className="min-w-0">
+          <p className="text-xl font-black leading-6 text-slate-900">{attendance.streak} <span className="text-sm">ngày</span></p>
+          <p className="text-[10px] font-medium text-slate-600">{attendance.checkedToday ? "Đã giữ chuỗi hôm nay!" : "Duy trì chuỗi mỗi ngày"}</p>
+        </div>
+      </div>
+      <div className="mt-2 grid min-w-0 grid-cols-7 gap-1" aria-label="Lịch điểm danh tuần này">
+        {attendance.week.map((day, index) => (
+          <div key={day.date} className="min-w-0 text-center" aria-label={day.date + (day.checked ? ": đã điểm danh" : day.future ? ": chưa đến ngày" : ": chưa điểm danh")}>
+            <span className="block text-[10px] font-bold text-slate-600">{days[index]}</span>
+            <span className={clsx(
+              "mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-lg border text-[10px] font-bold min-[375px]:h-8 min-[375px]:w-8",
+              day.checked ? "border-orange-500 bg-orange-500 text-white" :
+                index === attendance.todayIndex ? "border-orange-500 bg-orange-100 text-orange-700 ring-1 ring-orange-400" :
+                  "border-orange-100 bg-white/80 text-slate-400",
+            )}>{day.checked ? <Check className="h-4 w-4" aria-hidden="true" /> : Number(day.date.slice(-2))}</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => void checkIn()} disabled={pending || attendance.checkedToday}
+        className={clsx("mt-auto flex min-h-8 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600",
+          attendance.checkedToday ? "bg-emerald-100 text-emerald-800" : "bg-orange-500 text-white hover:bg-orange-600 disabled:opacity-70")}>
+        {attendance.checkedToday ? <><Check className="h-4 w-4" /> Đã điểm danh hôm nay</> : pending ? "Đang điểm danh..." : "Điểm danh ngay"}
+      </button>
+      {error ? <p role="alert" className="absolute inset-x-3 bottom-full mb-1 rounded-lg border border-red-200 bg-white p-2 text-xs font-bold text-red-700 shadow">{error}</p> : null}
     </section>
   );
 }
@@ -413,8 +458,7 @@ export function StudentDashboard({
   dashboardImageKey,
   dashboardImageName,
   dashboardUploadedImage,
-  learningStreak,
-  weekActivity,
+  attendance,
   continueLearning,
   subjects,
   exams,
@@ -543,7 +587,7 @@ export function StudentDashboard({
               </Link>
             </div>
           </section>
-          <StreakCard learningStreak={learningStreak} weekActivity={weekActivity} />
+          <StreakCard initial={attendance} />
         </div>
 
         <section id="mon-hoc" className="-mx-4 mt-6 scroll-mt-20 bg-[#fffdf0] px-4 py-6 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
