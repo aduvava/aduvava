@@ -25,7 +25,7 @@ export default async function StudyGroupsPage({ searchParams }: { searchParams: 
   });
 
   return (
-    <StudyGroupsHub key={code ?? "groups"} initialInvite={code ?? ""}
+    <StudyGroupsHub key={code ?? "groups"} initialInvite={code ? new URL(groupInvitePath(code), process.env.NEXTAUTH_URL || "https://educhi.xyz").href : ""}
       groups={memberships.map(({ group }) => ({
         id: group.id,
         name: group.name,
