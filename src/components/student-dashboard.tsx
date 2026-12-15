@@ -206,7 +206,7 @@ function StreakCard({ initial }: { initial: AttendanceSummary }) {
         <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold text-orange-700">Streak</span>
       </div>
       <div className="mt-1 flex items-center gap-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-orange-100 text-orange-600"><Flame className="h-6 w-6 fill-orange-500" /></span>
+        <Flame aria-hidden="true" className="h-9 w-9 shrink-0 fill-orange-400 text-orange-600 drop-shadow-sm" />
         <div className="min-w-0">
           <p className="text-xl font-black leading-6 text-slate-900">{attendance.streak} <span className="text-sm">ngày</span></p>
           <p className="text-[10px] font-medium text-slate-600">{attendance.checkedToday ? "Đã giữ chuỗi hôm nay!" : "Duy trì chuỗi mỗi ngày"}</p>
@@ -215,13 +215,15 @@ function StreakCard({ initial }: { initial: AttendanceSummary }) {
       <div className="mt-2 grid min-w-0 grid-cols-7 gap-1" aria-label="Lịch điểm danh tuần này">
         {attendance.week.map((day, index) => (
           <div key={day.date} className="min-w-0 text-center" aria-label={day.date + (day.checked ? ": đã điểm danh" : day.future ? ": chưa đến ngày" : ": chưa điểm danh")}>
-            <span className="block text-[10px] font-bold text-slate-600">{days[index]}</span>
-            <span className={clsx(
-              "mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-lg border text-[10px] font-bold min-[375px]:h-8 min-[375px]:w-8",
-              day.checked ? "border-orange-500 bg-orange-500 text-white" :
-                index === attendance.todayIndex ? "border-orange-500 bg-orange-100 text-orange-700 ring-1 ring-orange-400" :
-                  "border-orange-100 bg-white/80 text-slate-400",
-            )}>{day.checked ? <Check className="h-4 w-4" aria-hidden="true" /> : Number(day.date.slice(-2))}</span>
+            <Flame aria-hidden="true" strokeWidth={2} className={clsx(
+              "mx-auto h-8 w-8 transition-colors min-[375px]:h-9 min-[375px]:w-9",
+              day.checked ? "fill-orange-400 text-orange-600 drop-shadow-sm" :
+                index === attendance.todayIndex ? "fill-orange-100 text-orange-400" :
+                  "fill-slate-200 text-slate-300",
+            )} />
+            <span className={clsx("block text-[10px] font-bold",
+              day.checked || index === attendance.todayIndex ? "text-orange-700" : "text-slate-500",
+            )}>{days[index]}</span>
           </div>
         ))}
       </div>
