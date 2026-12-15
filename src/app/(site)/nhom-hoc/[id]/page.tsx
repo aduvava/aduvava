@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { groupInvitePath } from "@/lib/group-invite";
 import { StudyGroupWorkspace } from "@/components/study-group-workspace";
 
 export default async function StudyGroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,7 +51,7 @@ export default async function StudyGroupPage({ params }: { params: Promise<{ id:
     group={{
       id: group.id,
       name: group.name,
-      joinCode: group.joinCode,
+      inviteUrl: new URL(groupInvitePath(group.joinCode), process.env.NEXTAUTH_URL || "https://educhi.xyz").href,
       isOwner: group.ownerId === user.id,
       currentUserId: user.id,
       members: group.members.map((m) => ({ id: m.user.id, name: m.user.name || "Thành viên Educhi" })),
