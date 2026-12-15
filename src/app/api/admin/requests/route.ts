@@ -7,7 +7,7 @@ import { handleRouteError, HttpError, requireAdmin } from "@/lib/api";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const sources = ["privacy-request", "community-report", "service-page", "website"] as const;
+const sources = ["privacy-request", "community-report", "group-chat-report", "service-page", "website"] as const;
 const updateSchema = z.object({
   id: z.string().min(1).max(120),
   status: z.enum(["OPEN", "IN_REVIEW", "RESOLVED", "DISMISSED"]),
@@ -65,14 +65,16 @@ export async function DELETE(request: Request) {
     const admin = await requireAdmin();
     const data = removeSchema.parse(await readLimitedJson(request, 8192));
     const report = await prisma.leadMessage.findFirst({
-      where: { id: data.id, source: "community-report" }, select: { message: true },
+      where: { id: data.id, source: { in: ["community-report", "group-chat-report"] } }, select: { message: true, source: true },
     });
     if (!report || !report.message.startsWith("Mã tin nhắn: " + data.messageId + "\n")) {
       throw new HttpError(400, "Yêu cầu không khớp tin nhắn bị báo cáo.");
     }
     // Explicit moderator action; do not delete automatically on user report.
     const deleted = await prisma.$transaction(async (tx) => {
-      const removed = await tx.communityMessage.deleteMany({ where: { id: data.messageId } });
+      const removed = report.source === "group-chat-report"
+        ? await tx.studyGroupMessage.deleteMany({ where: { id: data.messageId } })
+        : await tx.communityMessage.deleteMany({ where: { id: data.messageId } });
       await tx.leadMessage.update({
         where: { id: data.id },
         data: {
