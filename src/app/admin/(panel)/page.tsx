@@ -3,20 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
-  BookOpenCheck,
   CheckCircle2,
   ClipboardList,
-  CreditCard,
   FileClock,
   FileText,
   GraduationCap,
   LayoutDashboard,
-  MessagesSquare,
   Package,
-  PenLine,
   ReceiptText,
   ShieldCheck,
-  Store,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -38,95 +33,18 @@ const resourceLinks: {
   tone: string;
 }[] = [
   {
-    href: "/admin/documents",
-    title: "Duyệt tài liệu",
-    description: "Kiểm tra, phê duyệt và xử lý báo cáo tài liệu.",
-    Icon: FileClock,
-    tone: "bg-amber-50 text-amber-600",
-  },
-  {
-    href: "/admin/exams",
-    title: "Đề thi",
-    description: "Quản lý đề, năm thi, cấu trúc và trạng thái xuất bản.",
-    Icon: ClipboardList,
-    tone: "bg-orange-50 text-orange-600",
-  },
-  {
-    href: "/admin/questions",
-    title: "Câu hỏi",
-    description: "Thêm câu hỏi, đáp án và giải thích theo từng đề.",
-    Icon: MessagesSquare,
-    tone: "bg-sky-50 text-sky-600",
-  },
-  {
-    href: "/admin/subjects",
-    title: "Môn học",
-    description: "Thiết lập môn, slug, icon và nhóm kỳ thi.",
-    Icon: BookOpenCheck,
-    tone: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    href: "/admin/theory-chapters",
-    title: "Chương lý thuyết",
-    description: "Tạo chương theo môn, cấp học và lớp.",
-    Icon: BookOpenCheck,
-    tone: "bg-green-50 text-green-700",
-  },
-  {
-    href: "/admin/theory-lessons",
-    title: "Bài lý thuyết",
-    description: "Nhập nội dung từng bài trong các chương lý thuyết.",
-    Icon: FileText,
-    tone: "bg-orange-50 text-orange-600",
-  },
-  {
-    href: "/admin/support",
-    title: "Hỗ trợ AI & Admin",
-    description: "Xem câu hỏi học sinh, xử lý yêu cầu và ngân sách AI.",
-    Icon: MessagesSquare,
-    tone: "bg-orange-50 text-orange-600",
-  },
-  {
     href: "/admin/users",
     title: "Người dùng",
-    description: "Tạo tài khoản học sinh, giáo viên và admin.",
+    description: "Quản lý tài khoản học sinh, giáo viên và admin.",
     Icon: Users,
     tone: "bg-blue-50 text-blue-600",
   },
   {
-    href: "/admin/blogs",
-    title: "Blog",
-    description: "Quản lý bài viết, bản nháp và bài đã xuất bản.",
-    Icon: PenLine,
-    tone: "bg-rose-50 text-rose-600",
-  },
-  {
-    href: "/admin/store-items",
-    title: "Cửa hàng",
-    description: "Vật phẩm, ảnh nền, gói học tập và quà tặng.",
-    Icon: Store,
-    tone: "bg-lime-50 text-lime-700",
-  },
-  {
-    href: "/admin/plans",
-    title: "Gói thành viên",
-    description: "Chỉnh giá, thời hạn và quyền lợi của từng gói đăng ký.",
-    Icon: CreditCard,
-    tone: "bg-yellow-50 text-yellow-700",
-  },
-  {
-    href: "/admin/subscriptions",
+    href: "/admin/pro",
     title: "Theo dõi Pro",
-    description: "Theo dõi gói Pro đang hoạt động và hết hạn.",
+    description: "Quản lý gói thành viên, thuê bao và thanh toán.",
     Icon: ShieldCheck,
     tone: "bg-teal-50 text-teal-600",
-  },
-  {
-    href: "/admin/payments",
-    title: "Thanh toán",
-    description: "Kiểm tra yêu cầu chuyển khoản và trạng thái chi trả.",
-    Icon: CreditCard,
-    tone: "bg-slate-100 text-slate-700",
   },
 ];
 
@@ -384,7 +302,7 @@ export default async function AdminPage() {
         <section className="admin-card admin-payments-card">
           <div className="flex items-center justify-between gap-4">
             <h2 className="admin-section-title">Thanh toán gần đây</h2>
-            <Link href="/admin/payments" className="inline-flex items-center gap-1.5 text-sm font-extrabold text-orange-600">
+            <Link href="/admin/pro?tab=payments" className="inline-flex items-center gap-1.5 text-sm font-extrabold text-orange-600">
               Quản lý
               <ArrowRight className="h-4 w-4" />
             </Link>
