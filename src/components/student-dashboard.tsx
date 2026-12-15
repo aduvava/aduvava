@@ -478,6 +478,9 @@ export function StudentDashboard({
   const [communityMessages, setCommunityMessages] = useState<CommunityMessage[]>([]);
   const communityListRef = useRef<HTMLDivElement>(null);
   const followCommunityRef = useRef(true);
+  const communityReadBusy = useRef(false);
+  const communityWriteBusy = useRef(false);
+  const communityReadVersion = useRef(0);
   const [communityDraft, setCommunityDraft] = useState("");
   const [replyTarget, setReplyTarget] = useState<CommunityMessage | null>(null);
   const [reportTargetId, setReportTargetId] = useState<string | null>(null);
@@ -501,24 +504,54 @@ export function StudentDashboard({
   const [communitySending, setCommunitySending] = useState(false);
   const [communityLoading, setCommunityLoading] = useState(true);
 
-  async function loadCommunity() {
-    try {
-      const response = await fetch("/api/community", { cache: "no-store" });
-      if (!response.ok) throw new Error("Không tải được tin nhắn cộng đồng.");
-      const data = await response.json() as { messages: CommunityMessage[] };
-      setCommunityMessages(data.messages);
-      setCommunityError("");
-    } catch (error) {
-      setCommunityError(error instanceof Error ? error.message : "Không kết nối được cộng đồng.");
-    } finally {
-      setCommunityLoading(false);
-    }
-  }
-
   useEffect(() => {
-    void loadCommunity();
-    const timer = setInterval(() => { if (document.visibilityState === "visible") void loadCommunity(); }, 5000);
-    return () => clearInterval(timer);
+    let active = true;
+    let nearChat = false;
+    let controller: AbortController | undefined;
+    async function loadCommunity() {
+      if (!active || !nearChat || document.visibilityState !== "visible" ||
+        communityReadBusy.current || communityWriteBusy.current) return;
+      communityReadBusy.current = true;
+      const readVersion = ++communityReadVersion.current;
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/community", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("Không tải được tin nhắn cộng đồng.");
+        const data = await response.json() as { messages: CommunityMessage[] };
+        if (active && readVersion === communityReadVersion.current && !communityWriteBusy.current) {
+          setCommunityMessages(data.messages);
+          setCommunityError("");
+        }
+      } catch (error) {
+        if (active && readVersion === communityReadVersion.current && !communityWriteBusy.current) {
+          setCommunityError(error instanceof Error ? error.message : "Không kết nối được cộng đồng.");
+        }
+      } finally {
+        if (active) {
+          communityReadBusy.current = false;
+          setCommunityLoading(false);
+        }
+      }
+    }
+
+    const list = communityListRef.current;
+    const observer = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(([entry]) => {
+      nearChat = entry.isIntersecting;
+      if (nearChat) void loadCommunity();
+    }, { rootMargin: "240px 0px" }) : null;
+    if (observer && list) observer.observe(list);
+    else { nearChat = true; void loadCommunity(); }
+    const timer = setInterval(() => void loadCommunity(), 5000);
+    const onVisibility = () => void loadCommunity();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      controller?.abort();
+      communityReadBusy.current = false;
+      observer?.disconnect();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   useEffect(() => {
@@ -550,7 +583,9 @@ export function StudentDashboard({
 
   async function sendCommunityMessage() {
     const text = communityDraft.trim();
-    if (!text || communitySending) return;
+    if (!text || communityWriteBusy.current) return;
+    communityWriteBusy.current = true;
+    communityReadVersion.current += 1;
     setCommunitySending(true);
     try {
       const response = await fetch("/api/community", {
@@ -562,12 +597,14 @@ export function StudentDashboard({
       if (!response.ok) throw new Error(data.error || "Không gửi được tin nhắn.");
       followCommunityRef.current = true;
       setCommunityMessages(data.messages || []);
+      setCommunityLoading(false);
       setCommunityDraft("");
       setReplyTarget(null);
       setCommunityError("");
     } catch (error) {
       setCommunityError(error instanceof Error ? error.message : "Không gửi được tin nhắn.");
     } finally {
+      communityWriteBusy.current = false;
       setCommunitySending(false);
     }
   }
