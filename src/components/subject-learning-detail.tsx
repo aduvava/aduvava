@@ -85,6 +85,7 @@ export function SubjectLearningDetail({
 }: SubjectLearningDetailProps) {
   const [mode, setMode] = useState<LearningMode>("topics");
   const [supportOpen, setSupportOpen] = useState(false);
+  const isVocabularyMode = mode === "theory" && vocabularyLessons !== undefined;
   const topicExams = hotExams.filter((exam) => exam.contentMode === "TOPIC");
   const periodExams = hotExams.filter((exam) => exam.contentMode === "EXAM");
 
@@ -148,44 +149,46 @@ export function SubjectLearningDetail({
           })}
         </div>
 
-        <section className="mt-4">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="flex items-center gap-3 text-2xl font-black">
-              <Flame className="h-7 w-7 fill-orange-500 text-orange-500" /> Đề thi hot
-            </h2>
-          </div>
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            {hotExams.slice(0, 3).map((exam) => (
-              <article key={exam.id} className="relative overflow-hidden rounded-[1.65rem] border border-orange-100 bg-white px-4 pb-4 pt-5 shadow-sm sm:p-5">
-                <span className="absolute right-0 top-0 rounded-bl-2xl bg-orange-500 px-4 py-2 text-xs font-black text-white">
-                  {exam.weeklyParticipants} người thi tuần này
-                </span>
-                <div className="pt-7 sm:pt-6">
-                  <span className="mb-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">{exam.contentMode === "TOPIC" ? "Theo chuyên đề" : "Theo kỳ thi"}</span>
-                  <h3 className="text-lg font-black leading-7 text-slate-800">{exam.title}</h3>
-                  <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs font-extrabold uppercase text-slate-400">
-                    <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" />{exam.attemptCount.toLocaleString("vi-VN")} lượt thi</span>
-                    <span className="inline-flex items-center gap-1.5"><FileText className="h-4 w-4" />{exam.questionCount} câu</span>
-                    <span className="inline-flex items-center gap-1.5"><Clock3 className="h-4 w-4" />{exam.durationMinutes} phút</span>
-                  </div>
-                  <Link
-                    href={exam.href}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-50 px-4 py-3 text-sm font-black text-orange-600 transition hover:bg-orange-500 hover:text-white"
-                  >
-                    <Play className="h-4 w-4 fill-current" /> Làm bài ngay
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-          {!hotExams.length ? (
-            <div className="mt-4 rounded-[1.65rem] border-2 border-dashed border-orange-200 bg-white/70 px-5 py-8 text-center text-sm font-semibold text-slate-500">
-              Chưa có đề thi được xuất bản cho môn học này.
+        {!isVocabularyMode ? (
+          <section className="mt-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="flex items-center gap-3 text-2xl font-black">
+                <Flame className="h-7 w-7 fill-orange-500 text-orange-500" /> Đề thi hot
+              </h2>
             </div>
-          ) : null}
-        </section>
+            <div className="mt-4 grid gap-3 lg:grid-cols-3">
+              {hotExams.slice(0, 3).map((exam) => (
+                <article key={exam.id} className="relative overflow-hidden rounded-[1.65rem] border border-orange-100 bg-white px-4 pb-4 pt-5 shadow-sm sm:p-5">
+                  <span className="absolute right-0 top-0 rounded-bl-2xl bg-orange-500 px-4 py-2 text-xs font-black text-white">
+                    {exam.weeklyParticipants} người thi tuần này
+                  </span>
+                  <div className="pt-7 sm:pt-6">
+                    <span className="mb-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">{exam.contentMode === "TOPIC" ? "Theo chuyên đề" : "Theo kỳ thi"}</span>
+                    <h3 className="text-lg font-black leading-7 text-slate-800">{exam.title}</h3>
+                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs font-extrabold uppercase text-slate-400">
+                      <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" />{exam.attemptCount.toLocaleString("vi-VN")} lượt thi</span>
+                      <span className="inline-flex items-center gap-1.5"><FileText className="h-4 w-4" />{exam.questionCount} câu</span>
+                      <span className="inline-flex items-center gap-1.5"><Clock3 className="h-4 w-4" />{exam.durationMinutes} phút</span>
+                    </div>
+                    <Link
+                      href={exam.href}
+                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-orange-50 px-4 py-3 text-sm font-black text-orange-600 transition hover:bg-orange-500 hover:text-white"
+                    >
+                      <Play className="h-4 w-4 fill-current" /> Làm bài ngay
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {!hotExams.length ? (
+              <div className="mt-4 rounded-[1.65rem] border-2 border-dashed border-orange-200 bg-white/70 px-5 py-8 text-center text-sm font-semibold text-slate-500">
+                Chưa có đề thi được xuất bản cho môn học này.
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
-        <section className="mt-8">
+        <section className={isVocabularyMode ? "mt-4" : "mt-8"}>
           {mode === "topics" ? (
             <>
               <h2 className="text-lg font-black uppercase tracking-[0.08em] text-orange-500 sm:text-xl">Học theo chuyên đề</h2>
