@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Check, Layers, RotateCcw, Search, Volume2, Shuffle, ListOrdered } from "lucide-react";
+import { ArrowRight, BookOpen, Check, RotateCcw, Search, Volume2, Shuffle, ListOrdered, Star, Settings, Rocket } from "lucide-react";
 import { type VocabularyLesson, type VocabularyWord, normalizeVocabularyAnswer, shuffle, selectVocabularyWords, vocabularyKey } from "@/lib/vocabulary";
 
 type Mode = "choice" | "typing" | "flashcard" | "matching";
@@ -132,57 +132,44 @@ function Practice({ words, distractors, mode, onExit, speak, speaking }: { words
 }
 
 // Decorative vector artwork is self-contained: no external image requests.
+const modeTheme: Record<Mode, { card: string; arrow: string; main: string; light: string; dark: string; halo: string }> = {
+  choice: { card: "from-sky-100 via-sky-50 to-white hover:border-sky-200", arrow: "bg-sky-500 group-hover:bg-sky-600", main: "#38a3f0", light: "#a6d8ff", dark: "#1976ce", halo: "#d9efff" },
+  typing: { card: "from-violet-100 via-violet-50 to-white hover:border-violet-200", arrow: "bg-violet-500 group-hover:bg-violet-600", main: "#9274ef", light: "#d0c2ff", dark: "#7454d6", halo: "#e9e2ff" },
+  flashcard: { card: "from-emerald-100 via-emerald-50 to-white hover:border-emerald-200", arrow: "bg-emerald-500 group-hover:bg-emerald-600", main: "#51c87c", light: "#b4edc5", dark: "#168844", halo: "#d9f8e2" },
+  matching: { card: "from-orange-100 via-orange-50 to-white hover:border-orange-200", arrow: "bg-orange-500 group-hover:bg-orange-600", main: "#ff942f", light: "#ffdb75", dark: "#ea6a13", halo: "#ffead1" },
+};
+
 function ModeArtwork({ mode }: { mode: Mode }) {
   const id = useId();
+  const theme = modeTheme[mode];
   const fill = (name: string) => "url(#" + id + "-" + name + ")";
-  return <svg aria-hidden="true" focusable="false" viewBox="0 0 184 120" className="h-[88px] w-full max-w-[154px] sm:h-[112px] sm:max-w-[184px]">
+  return <svg aria-hidden="true" focusable="false" viewBox="0 0 160 108" className="h-20 w-full max-w-[132px] sm:h-[104px] sm:max-w-[164px]">
     <defs>
-      <linearGradient id={id + "-paper"} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#ffffff"/><stop offset="1" stopColor="#ffedd5"/>
-      </linearGradient>
-      <linearGradient id={id + "-orange"} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#ffb55a"/><stop offset="1" stopColor="#f97316"/>
-      </linearGradient>
-      <linearGradient id={id + "-yellow"} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#ffe197"/><stop offset="1" stopColor="#ffb52f"/>
-      </linearGradient>
-      <linearGradient id={id + "-halo"} x1="0" y1="0" x2="1" y2="1">
-        <stop stopColor="#fff7ed"/><stop offset="1" stopColor="#ffdfb6"/>
-      </linearGradient>
-      <filter id={id + "-shadow"} x="-35%" y="-35%" width="170%" height="190%">
-        <feDropShadow dx="1" dy="5" stdDeviation="3" floodColor="#c76a1b" floodOpacity=".22"/>
-      </filter>
+      <linearGradient id={id + "-main"} x1="0" y1="0" x2="1" y2="1"><stop stopColor={theme.light}/><stop offset=".95" stopColor={theme.main}/></linearGradient>
+      <linearGradient id={id + "-paper"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor={theme.halo}/></linearGradient>
+      <filter id={id + "-shadow"} x="-35%" y="-35%" width="180%" height="190%"><feDropShadow dx="1" dy="4" stdDeviation="3" floodColor={theme.dark} floodOpacity=".22"/></filter>
     </defs>
-    <ellipse cx="88" cy="69" rx="73" ry="39" fill={fill("halo")}/>
-    <g stroke="#f59a24" strokeWidth="4.5" strokeLinecap="round" fill="none">
-      <path d="M144 27l4-10M153 34l9-6M156 43l10-1"/>
-    </g>
-    {mode === "choice" ? <g transform="rotate(8 91 62)" filter={fill("shadow")}>
-      <rect x="51" y="19" width="81" height="89" rx="12" fill="#f7ba82"/>
-      <rect x="48" y="15" width="81" height="89" rx="12" fill={fill("paper")} stroke="#fff" strokeWidth="2"/>
-      <circle cx="64" cy="36" r="8" fill="#f97316"/>
-      <path d="m60 36 3 3 5-6" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="64" cy="58" r="7" fill="none" stroke="#f7b77e" strokeWidth="3"/>
-      <circle cx="64" cy="80" r="7" fill="none" stroke="#f7b77e" strokeWidth="3"/>
-      <path d="M79 36h34M79 58h29M79 80h32" stroke="#fac08b" strokeWidth="6" strokeLinecap="round"/>
+    <ellipse cx="80" cy="60" rx="65" ry="35" fill={theme.halo} opacity=".85"/>
+    <g stroke={theme.main} strokeWidth="4" strokeLinecap="round" fill="none"><path d="M126 25l5-9M136 33l9-5M138 42l9-1"/></g>
+    {mode === "choice" ? <g transform="rotate(7 75 54)" filter={fill("shadow")}>
+      <rect x="40" y="16" width="70" height="84" rx="11" fill={theme.dark}/>
+      <rect x="37" y="12" width="70" height="84" rx="11" fill={fill("main")}/>
+      <rect x="44" y="19" width="56" height="69" rx="7" fill="#fff"/>
+      <rect x="56" y="8" width="33" height="14" rx="5" fill={theme.main}/>
+      {[0,1,2].map(i => <g key={i}><rect x="51" y={31+i*17} width="10" height="10" rx="3" fill={theme.light}/><path d={`m53 ${36+i*17} 2 2 4-5`} stroke={theme.dark} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round"/><path d={`M68 ${36+i*17}h22`} stroke={theme.light} strokeWidth="4.5" strokeLinecap="round"/></g>)}
     </g> : mode === "typing" ? <g filter={fill("shadow")}>
-      <rect x="37" y="28" width="104" height="33" rx="9" fill="#f8b478"/>
-      <rect x="35" y="24" width="104" height="32" rx="9" fill="#fffdf9" stroke="#fb923c" strokeWidth="2.8"/>
-      <path d="M46 32v15" stroke="#f97316" strokeWidth="3" strokeLinecap="round"/>
-      <rect x="33" y="64" width="112" height="39" rx="10" fill="#f8b478"/>
-      <rect x="31" y="61" width="112" height="38" rx="10" fill={fill("paper")} stroke="#fff" strokeWidth="1.5"/>
-      {[0,1].map(row => <g key={row}>{[0,1,2,3,4,5,6].map(col => <rect key={col} x={39+col*14} y={67+row*10} width="10" height="7" rx="2" fill="#ffd3a8" stroke="#f5ba87" strokeWidth=".6"/>)}</g>)}
-      <rect x="59" y="87" width="56" height="6" rx="3" fill="#ffd3a8" stroke="#f5ba87" strokeWidth=".6"/>
+      <rect x="20" y="24" width="105" height="54" rx="11" fill={theme.dark}/>
+      <rect x="18" y="20" width="105" height="54" rx="11" fill={fill("main")}/>
+      <rect x="23" y="25" width="95" height="44" rx="7" fill="#fff"/>
+      {[0,1,2].map(row => <g key={row}>{[0,1,2,3,4,5].map(col => <rect key={col} x={28+col*14.5} y={30+row*12} width="11" height="8" rx="2.5" fill={theme.light}/>)}</g>)}
+      <path d="M100 61V47c0-6 8-6 8 0v12l4-3c3-2 6 0 6 3 4-2 7 1 7 4 5-1 8 2 7 7l-6 18-15 4-14-15-8-8c-4-5 2-9 6-6l5 5Z" fill="#fff" stroke={theme.dark} strokeWidth="2.5" strokeLinejoin="round"/>
     </g> : mode === "flashcard" ? <g filter={fill("shadow")}>
-      <g transform="rotate(15 102 62)"><rect x="63" y="22" width="77" height="79" rx="11" fill={fill("yellow")}/></g>
-      <g transform="rotate(-8 85 62)">
-        <rect x="39" y="26" width="91" height="70" rx="11" fill="#f4c495"/>
-        <rect x="37" y="23" width="91" height="70" rx="11" fill={fill("paper")} stroke="#fff" strokeWidth="2"/>
-        <text x="82.5" y="69" textAnchor="middle" fontSize="34" fontWeight="900" fill="#ea580c">Aa</text>
-      </g>
+      <rect x="50" y="23" width="80" height="69" rx="12" transform="rotate(12 90 57)" fill={fill("main")}/>
+      <rect x="28" y="17" width="84" height="70" rx="12" transform="rotate(-6 70 52)" fill="#fff" stroke={theme.light} strokeWidth="1.5"/>
+      <text x="70" y="64" textAnchor="middle" fontSize="34" fontWeight="900" fill={theme.dark} transform="rotate(-6 70 52)">Aa</text>
     </g> : <g filter={fill("shadow")}>
-      <path transform="rotate(-10 60 65)" d="M31 42h17a10 10 0 1 1 19 0h18q7 0 7 7v13a10 10 0 1 0 0 19v14q0 7-7 7H31q-7 0-7-7V49q0-7 7-7Z" fill={fill("orange")} stroke="#f9a34f" strokeWidth="1.2"/>
-      <path transform="rotate(11 120 66)" d="M98 43h14a10 10 0 1 1 19 0h17q7 0 7 7v46q0 7-7 7H98q-7 0-7-7V80a9.5 9.5 0 1 1 0-19V50q0-7 7-7Z" fill={fill("yellow")} stroke="#ffc45e" strokeWidth="1.2"/>
+      <path transform="rotate(-9 55 55)" d="M26 36h16a9 9 0 1 1 18 0h16q6 0 6 6v11a9 9 0 1 0 0 18v15q0 6-6 6H26q-6 0-6-6V42q0-6 6-6Z" fill={theme.main} stroke="#f88320"/>
+      <path transform="rotate(10 108 55)" d="M85 38h14a9 9 0 1 1 18 0h16q6 0 6 6v42q0 6-6 6H85q-6 0-6-6V71a9 9 0 1 1 0-18v-9q0-6 6-6Z" fill={theme.light} stroke="#f9c95a"/>
     </g>}
   </svg>;
 }
@@ -274,33 +261,40 @@ export function VocabularyLearning({ lessons, progressKey }: { lessons: Vocabula
     <h2 className="flex items-center gap-2 text-xl font-black uppercase text-orange-500"><BookOpen className="h-6 w-6" /> Học từ vựng</h2>
     {audioError ? <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{audioError}</p> : null}
     {!allWords.length ? <p className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white p-6 text-sm font-semibold text-slate-500">Chưa có dữ liệu từ vựng được xuất bản cho lớp này.</p> : mode ? <Practice words={words} distractors={allWords} mode={mode} onExit={() => { stopAudio(); setMode(null); }} speak={speak} speaking={speaking} /> : <>
-      <div className="mt-5 rounded-2xl border border-orange-100/80 bg-white p-3.5 shadow-sm sm:p-5">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-500"><Layers aria-hidden="true" className="h-5 w-5" /></span>
-          <div className="min-w-0"><h3 className="text-base font-black text-slate-900 sm:text-lg">1. Chọn bài học</h3><p className="mt-0.5 text-xs font-medium text-slate-500 sm:text-sm">Chọn một hoặc nhiều bài để học cùng lúc.</p></div>
+      <div className="mt-5 rounded-[1.4rem] border border-orange-100/60 bg-white p-3.5 shadow-[0_4px_18px_rgba(116,83,40,0.06)] sm:p-5">
+        <div className="relative" role="group" aria-label="Chọn bài học">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px bg-slate-200 sm:block"/>
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-10">
+            <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 sm:text-base"><BookOpen aria-hidden="true" className="h-5 w-5 text-sky-500"/> Chọn bài học</h3>
+            <p className="hidden items-center gap-2 text-sm font-black text-slate-900 sm:flex sm:text-base"><Star aria-hidden="true" className="h-5 w-5 fill-amber-100 text-amber-500"/> Chọn thêm bài</p>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-y-2 sm:grid-cols-2 sm:gap-x-10">
+            {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.title, count: lesson.words.length }))].map((lesson, index) => {
+              const active = lesson.id === "all" ? allSelected : selectedIds.includes(lesson.id);
+              const warm = index % 2 === 1;
+              return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
+                className={"flex min-h-11 min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? warm ? "border-orange-300 bg-orange-50 text-orange-800" : "border-sky-200 bg-sky-50 text-slate-800" : "border-slate-200/80 bg-white text-slate-700 hover:border-orange-200 hover:bg-orange-50/30")}>
+                <span aria-hidden="true" className={"grid h-4 w-4 shrink-0 place-items-center rounded-full border " + (active ? warm ? "border-orange-500 bg-orange-500 text-white" : "border-sky-500 bg-sky-500 text-white" : "border-slate-300 bg-white")}>{active ? <Check className="h-3 w-3" strokeWidth={3}/> : null}</span>
+                <span className="min-w-0 break-words">{lesson.title} ({lesson.count} từ)</span>
+              </button>;
+            })}
+          </div>
         </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.title, count: lesson.words.length }))].map(lesson => {
-            const active = lesson.id === "all" ? allSelected : selectedIds.includes(lesson.id);
-            return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
-              className={"flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? "border-orange-400 bg-gradient-to-r from-orange-50 to-[#fff3df] text-orange-700 shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:border-orange-200")}>
-              <span className="min-w-0 break-words">{lesson.title} ({lesson.count} từ)</span>
-              <span aria-hidden="true" className={"grid h-5 w-5 shrink-0 place-items-center rounded-full border " + (active ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300")}>{active ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}</span>
-            </button>;
-          })}
-        </div>
-        <div className="mt-4 grid gap-4 border-t border-orange-100 pt-4 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-black text-slate-900">2. Số từ muốn học
-            <select className={field} value={String(limit)} onChange={e => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))}>
+        <div className="relative mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 sm:gap-10">
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 top-4 hidden w-px bg-slate-200 sm:block"/>
+          <label className="grid gap-2">
+            <span className="flex items-center gap-2 text-sm font-black text-slate-900 sm:text-base"><Settings aria-hidden="true" className="h-5 w-5 text-violet-500"/> Số từ muốn học</span>
+            <select className={field + " !min-h-11"} value={String(limit)} onChange={e => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))}>
               <option value="all">Tất cả ({available.length} từ)</option>
               {[...new Set([5, 10, 15, 20, 30, 50, 100, ...(limit === "all" ? [] : [limit])])].sort((a,b) => a-b).map(n => <option key={n} value={n} disabled={n > available.length && n !== limit}>{n} từ</option>)}
             </select>
             <span className="text-xs font-medium text-slate-500">Đang chọn {words.length}/{available.length} từ</span>
           </label>
-          <div><h3 className="text-sm font-black text-slate-900">3. Thứ tự học</h3>
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 sm:text-base"><Rocket aria-hidden="true" className="h-5 w-5 text-emerald-500"/> Thứ tự học</h3>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" aria-pressed={order === "ordered"} onClick={() => setOrder("ordered")} className={neutral + " flex items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "ordered" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><ListOrdered className="h-4 w-4 shrink-0" /> Theo thứ tự</button>
-              <button type="button" aria-pressed={order === "random"} onClick={() => { setOrder("random"); setSeed(Math.floor(Math.random()*4294967296)); }} className={neutral + " flex items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "random" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><Shuffle className="h-4 w-4 shrink-0" /> Ngẫu nhiên</button>
+              <button type="button" aria-pressed={order === "ordered"} onClick={() => setOrder("ordered")} className={neutral + " flex min-h-11 items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "ordered" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><ListOrdered className="h-4 w-4 shrink-0"/> Theo thứ tự</button>
+              <button type="button" aria-pressed={order === "random"} onClick={() => { setOrder("random"); setSeed(Math.floor(Math.random()*4294967296)); }} className={neutral + " flex min-h-11 items-center justify-center gap-1.5 !px-2 !py-2.5 " + (order === "random" ? "!border-orange-400 !bg-orange-50 !text-orange-700" : "")}><Shuffle className="h-4 w-4 shrink-0"/> Ngẫu nhiên</button>
             </div>
             {order === "random" ? <button type="button" className="mt-2 text-xs font-bold text-orange-700 underline" onClick={() => setSeed(Math.floor(Math.random()*4294967296))}>Xáo trộn lại</button> : null}
           </div>
@@ -308,14 +302,13 @@ export function VocabularyLearning({ lessons, progressKey }: { lessons: Vocabula
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {modes.map(item => <button type="button" key={item.id}
-          className="group relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-orange-100/80 bg-white px-3 pb-3 pt-2 text-left shadow-[0_4px_15px_rgba(180,103,35,0.07)] transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-[0_8px_22px_rgba(180,103,35,0.13)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:px-5 sm:pb-4 sm:pt-3"
+          className={"group flex min-w-0 flex-col items-center rounded-[1.35rem] border-[5px] border-white bg-gradient-to-b px-2.5 pb-2.5 pt-2 text-center shadow-[0_4px_16px_rgba(80,70,50,0.07)] transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:px-4 sm:pb-3 sm:pt-3 " + modeTheme[item.id].card}
           disabled={!words.length || (item.id === "choice" && new Set(allWords.map(word => word.meaning)).size < 2)} onClick={() => setMode(item.id)}>
-          <svg aria-hidden="true" viewBox="0 0 300 65" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-12 w-full text-orange-50 sm:h-16"><path d="M0 15C75-12 120 61 192 56c47-3 74-24 108-29v38H0Z" fill="currentColor"/></svg>
-          <div className="flex w-full justify-center"><ModeArtwork mode={item.id} /></div>
-          <span className="mt-1 block break-words text-sm font-black leading-snug text-slate-900 sm:text-base">{item.label}</span>
-          <span className="mt-1 block text-xs font-medium leading-relaxed text-slate-500 sm:text-sm">{item.description}</span>
-          <span aria-hidden="true" className="mt-auto flex w-full justify-end pt-3">
-            <span className="grid h-8 w-9 place-items-center rounded-full bg-orange-50 text-orange-600 transition group-hover:bg-orange-500 group-hover:text-white sm:h-9 sm:w-11"><ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} /></span>
+          <div className="flex w-full justify-center"><ModeArtwork mode={item.id}/></div>
+          <span className="mt-1 block max-w-[15rem] break-words text-sm font-black leading-tight text-slate-900 sm:text-base">{item.label}</span>
+          <span className="mt-2 block max-w-[14rem] break-words text-xs font-medium leading-relaxed text-slate-500 sm:text-sm">{item.description}</span>
+          <span aria-hidden="true" className="mt-auto flex w-full justify-end pt-2">
+            <span className={"grid h-7 w-7 place-items-center rounded-full text-white shadow-sm transition sm:h-8 sm:w-8 " + modeTheme[item.id].arrow}><ArrowRight className="h-4 w-4" strokeWidth={2.5}/></span>
           </span>
         </button>)}
       </div>
