@@ -1,5 +1,26 @@
 export type VocabularyWord = { term: string; meaning: string; pronunciation: string; example: string; partOfSpeech?: string };
-export type VocabularyLesson = { id: string; title: string; chapter: string; words: VocabularyWord[] };
+export type VocabularyLesson = { id: string; title: string; chapterId: string; chapter: string; words: VocabularyWord[] };
+export type VocabularyChapter = { id: string; title: string; lessons: VocabularyLesson[] };
+
+// Group by the actual Admin chapter ID, not by title or the position of a lesson.
+export function groupVocabularyChapters(lessons: readonly VocabularyLesson[]): VocabularyChapter[] {
+  const chapters = new Map<string, VocabularyChapter>();
+  for (const lesson of lessons) {
+    let chapter = chapters.get(lesson.chapterId);
+    if (!chapter) {
+      chapter = { id: lesson.chapterId, title: lesson.chapter, lessons: [] };
+      chapters.set(lesson.chapterId, chapter);
+    }
+    chapter.lessons.push(lesson);
+  }
+  return [...chapters.values()];
+}
+
+export function vocabularyChapterLessons(chapters: readonly VocabularyChapter[], chapterId: string | null): VocabularyLesson[] {
+  return chapterId === null
+    ? chapters.flatMap(chapter => chapter.lessons)
+    : chapters.find(chapter => chapter.id === chapterId)?.lessons ?? [];
+}
 
 export function isEnglishSubject(name: string, slug: string) {
   const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isEnglishSubject, parseVocabulary, shuffle, normalizeVocabularyAnswer, selectVocabularyWords, vocabularyKey } from "../src/lib/vocabulary";
+import { isEnglishSubject, parseVocabulary, shuffle, normalizeVocabularyAnswer, selectVocabularyWords, vocabularyKey, groupVocabularyChapters, vocabularyChapterLessons } from "../src/lib/vocabulary";
 
 test("vocabulary tab is only for English aliases", () => {
   assert.equal(isEnglishSubject("Tiếng Anh", "tieng-anh"), true);
@@ -35,7 +35,7 @@ test("selected units, count and ordering are consistent and exclude unselected l
   const a = parseVocabulary("VOCABULARY\napple | táo\nbook | sách\ncat | mèo");
   const b = parseVocabulary("VOCABULARY\nbook | sách\ndog | chó\nfish | cá");
   const c = parseVocabulary("VOCABULARY\nhat | mũ");
-  const lessons = [{ id: "a", title: "A", chapter: "1", words: a }, { id: "b", title: "B", chapter: "2", words: b }, { id: "c", title: "C", chapter: "3", words: c }];
+  const lessons = [{ id: "a", title: "A", chapterId: "1", chapter: "1", words: a }, { id: "b", title: "B", chapterId: "2", chapter: "2", words: b }, { id: "c", title: "C", chapterId: "3", chapter: "3", words: c }];
   assert.deepEqual(selectVocabularyWords(lessons, ["b", "a"], "all").map(word => word.term), ["apple", "book", "cat", "dog", "fish"]);
   assert.deepEqual(selectVocabularyWords(lessons, ["a"], 2).map(word => word.term), ["apple", "book"]);
   assert.deepEqual(selectVocabularyWords(lessons, [], "all"), []);
@@ -45,4 +45,23 @@ test("selected units, count and ordering are consistent and exclude unselected l
   assert.equal(new Set(random.map(vocabularyKey)).size, 3);
   assert.ok(random.every(word => word.term !== "hat"));
   assert.equal(vocabularyKey(a[1]), vocabularyKey(b[0]));
+});
+
+test("vocabulary chapters group real lesson relationships in Admin order", () => {
+  const words = parseVocabulary("VOCABULARY\nhello | xin chào");
+  const lessons = [
+    { id: "a", title: "Unit 1: Từ vựng trọng tâm", chapterId: "unit-1", chapter: "UNIT 1", words },
+    { id: "b", title: "Unit 1: Word Form", chapterId: "unit-1", chapter: "UNIT 1", words },
+    { id: "c", title: "Unit 2: Từ vựng trọng tâm", chapterId: "unit-2", chapter: "UNIT 2", words },
+    { id: "d", title: "Same chapter label", chapterId: "other", chapter: "UNIT 1", words },
+  ];
+  const chapters = groupVocabularyChapters(lessons);
+  assert.deepEqual(chapters.map(chapter => [chapter.id, chapter.title]), [["unit-1", "UNIT 1"], ["unit-2", "UNIT 2"], ["other", "UNIT 1"]]);
+  assert.deepEqual(vocabularyChapterLessons(chapters, "unit-1").map(lesson => lesson.id), ["a", "b"]);
+  assert.equal(vocabularyChapterLessons(chapters, "unit-1")[0].title, lessons[0].title);
+  assert.deepEqual(vocabularyChapterLessons(chapters, "unit-2").map(lesson => lesson.id), ["c"]);
+  assert.deepEqual(vocabularyChapterLessons(chapters, null).map(lesson => lesson.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(vocabularyChapterLessons(chapters, "missing"), []);
+  assert.deepEqual(groupVocabularyChapters([]), []);
+  assert.deepEqual(selectVocabularyWords(vocabularyChapterLessons(chapters, "unit-2"), ["a", "b"], "all"), []);
 });

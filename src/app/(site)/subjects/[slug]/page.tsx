@@ -132,7 +132,7 @@ export default async function SubjectPage({ params, searchParams }: SubjectPageP
   const vocabularyLessons = english && viewer ? databaseSubject.theoryChapters.flatMap(chapter =>
     chapter.lessons.filter(lesson => lesson.accessLevel === "FREE" || canReadPro).flatMap(lesson => {
       const words = parseVocabulary(lesson.content);
-      return words.length ? [{ id: lesson.id, title: lesson.title, chapter: chapter.title, words }] : [];
+      return words.length ? [{ id: lesson.id, title: lesson.title, chapterId: chapter.id, chapter: chapter.title, words }] : [];
     }),
   ) : [];
   const subjectItems = visibleSubjects.map((item) => ({

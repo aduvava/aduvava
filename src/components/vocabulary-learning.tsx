@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Check, RotateCcw, Search, Volume2, Shuffle, ListOrdered, Star, Settings, Rocket } from "lucide-react";
-import { type VocabularyLesson, type VocabularyWord, normalizeVocabularyAnswer, shuffle, selectVocabularyWords, vocabularyKey } from "@/lib/vocabulary";
+import { type VocabularyLesson, type VocabularyWord, normalizeVocabularyAnswer, shuffle, selectVocabularyWords, groupVocabularyChapters, vocabularyChapterLessons, vocabularyKey } from "@/lib/vocabulary";
 
 type Mode = "choice" | "typing" | "flashcard" | "matching";
 const modes = [
@@ -182,7 +182,10 @@ function SpeakButton({ term, speak, speaking }: { term: string; speak: (term: st
 }
 
 export function VocabularyLearning({ lessons, progressKey }: { lessons: VocabularyLesson[]; progressKey?: string }) {
-  const [selectedIds, setSelectedIds] = useState(() => lessons.map(lesson => lesson.id));
+  const chapters = useMemo(() => groupVocabularyChapters(lessons), [lessons]);
+  const [chapterId, setChapterId] = useState<string | null>(() => chapters[0]?.id ?? null);
+  const chapterLessons = useMemo(() => vocabularyChapterLessons(chapters, chapterId), [chapters, chapterId]);
+  const [selectedIds, setSelectedIds] = useState(() => chapterLessons.map(lesson => lesson.id));
   const [mode, setMode] = useState<Mode | null>(null);
   const [limit, setLimit] = useState<number | "all">("all");
   const [order, setOrder] = useState<"ordered" | "random">("ordered");
@@ -245,16 +248,26 @@ export function VocabularyLearning({ lessons, progressKey }: { lessons: Vocabula
   }
 
   const allWords = useMemo(() => distinctWords(lessons.flatMap(lesson => lesson.words)), [lessons]);
-  const available = useMemo(() => selectVocabularyWords(lessons, selectedIds, "all"), [lessons, selectedIds]);
-  const words = useMemo(() => selectVocabularyWords(lessons, selectedIds, limit, order === "random" ? seed : undefined), [lessons, selectedIds, limit, order, seed]);
-  const allSelected = lessons.length > 0 && lessons.every(lesson => selectedIds.includes(lesson.id));
+  const available = useMemo(() => selectVocabularyWords(chapterLessons, selectedIds, "all"), [chapterLessons, selectedIds]);
+  const words = useMemo(() => selectVocabularyWords(chapterLessons, selectedIds, limit, order === "random" ? seed : undefined), [chapterLessons, selectedIds, limit, order, seed]);
+  const allSelected = chapterLessons.length > 0 && chapterLessons.every(lesson => selectedIds.includes(lesson.id));
   const knownCount = words.filter(word => remembered.has(vocabularyKey(word))).length;
   const query = normalizeVocabularyAnswer(search);
   const visible = words.filter(word => (!query || [word.term, word.meaning, word.pronunciation, word.example, word.partOfSpeech ?? ""].some(value => normalizeVocabularyAnswer(value).includes(query))) &&
     (status === "all" || remembered.has(vocabularyKey(word)) === (status === "known")));
 
+  function chooseChapter(id: string | null) {
+    if (chapterId === id) return;
+    setChapterId(id);
+    setSelectedIds(vocabularyChapterLessons(chapters, id).map(lesson => lesson.id));
+  }
+
+  function toggleAllLessons() {
+    setSelectedIds(allSelected ? [] : chapterLessons.map(lesson => lesson.id));
+  }
+
   function toggleLesson(id: string) {
-    setSelectedIds(ids => id === "all" ? (allSelected ? [] : lessons.map(lesson => lesson.id)) : ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+    setSelectedIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
   }
   const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100";
   return <section>
@@ -262,22 +275,37 @@ export function VocabularyLearning({ lessons, progressKey }: { lessons: Vocabula
     {audioError ? <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{audioError}</p> : null}
     {!allWords.length ? <p className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white p-6 text-sm font-semibold text-slate-500">Chưa có dữ liệu từ vựng được xuất bản cho lớp này.</p> : mode ? <Practice words={words} distractors={allWords} mode={mode} onExit={() => { stopAudio(); setMode(null); }} speak={speak} speaking={speaking} /> : <>
       <div className="mt-5 rounded-[1.4rem] border border-orange-100/60 bg-white p-3.5 shadow-[0_4px_18px_rgba(116,83,40,0.06)] sm:p-5">
-        <div className="relative" role="group" aria-label="Chọn bài học">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px bg-slate-200 sm:block"/>
-          <div className="grid gap-5 sm:grid-cols-2 sm:gap-10">
+        <div className="grid min-w-0 gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] sm:gap-0">
+          <div className="min-w-0 sm:border-r sm:border-slate-200 sm:pr-5">
             <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 sm:text-base"><BookOpen aria-hidden="true" className="h-5 w-5 text-sky-500"/> Chọn bài học</h3>
-            <p className="hidden items-center gap-2 text-sm font-black text-slate-900 sm:flex sm:text-base"><Star aria-hidden="true" className="h-5 w-5 fill-amber-100 text-amber-500"/> Chọn thêm bài</p>
+            <div role="group" aria-label="Chọn Unit hoặc chương" className="mt-3 max-h-64 space-y-2 overflow-y-auto p-0.5">
+              {[{ id: null, title: "Hỗn hợp — Tất cả bài", count: chapters.length }, ...chapters.map(chapter => ({ id: chapter.id, title: chapter.title, count: chapter.lessons.length }))].map(chapter => {
+                const active = chapter.id === chapterId;
+                return <button type="button" key={chapter.id === null ? "all-chapters" : "chapter:" + chapter.id} aria-pressed={active} onClick={() => chooseChapter(chapter.id)}
+                  className={"flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? "border-sky-300 bg-sky-50 text-sky-800" : "border-slate-200/80 bg-white text-slate-700 hover:border-sky-200 hover:bg-sky-50/50")}>
+                  <span aria-hidden="true" className={"grid h-4 w-4 shrink-0 place-items-center rounded-full border " + (active ? "border-sky-500 bg-sky-500 text-white" : "border-slate-300 bg-white")}>{active ? <Check className="h-3 w-3" strokeWidth={3}/> : null}</span>
+                  <span className="min-w-0 flex-1 break-words">{chapter.title}</span>
+                  <span className="shrink-0 text-xs font-medium text-slate-500">{chapter.count} {chapter.id === null ? "bài" : "mục"}</span>
+                </button>;
+              })}
+            </div>
           </div>
-          <div className="mt-3 grid grid-cols-1 gap-y-2 sm:grid-cols-2 sm:gap-x-10">
-            {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.title, count: lesson.words.length }))].map((lesson, index) => {
-              const active = lesson.id === "all" ? allSelected : selectedIds.includes(lesson.id);
-              const warm = index % 2 === 1;
-              return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
-                className={"flex min-h-11 min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? warm ? "border-orange-300 bg-orange-50 text-orange-800" : "border-sky-200 bg-sky-50 text-slate-800" : "border-slate-200/80 bg-white text-slate-700 hover:border-orange-200 hover:bg-orange-50/30")}>
-                <span aria-hidden="true" className={"grid h-4 w-4 shrink-0 place-items-center rounded-full border " + (active ? warm ? "border-orange-500 bg-orange-500 text-white" : "border-sky-500 bg-sky-500 text-white" : "border-slate-300 bg-white")}>{active ? <Check className="h-3 w-3" strokeWidth={3}/> : null}</span>
-                <span className="min-w-0 break-words">{lesson.title} ({lesson.count} từ)</span>
-              </button>;
-            })}
+          <div className="min-w-0 sm:pl-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-black text-slate-900 sm:text-base"><Star aria-hidden="true" className="h-5 w-5 fill-amber-100 text-amber-500"/> Mục từ vựng</h3>
+              <button type="button" onClick={toggleAllLessons} disabled={!chapterLessons.length} className="rounded-lg px-2 py-1 text-xs font-bold text-orange-700 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-50">{allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}</button>
+            </div>
+            <div role="group" aria-label="Chọn mục từ vựng trong bài" className="mt-3 max-h-64 space-y-2 overflow-y-auto p-0.5">
+              {chapterLessons.map(lesson => {
+                const active = selectedIds.includes(lesson.id);
+                return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
+                  className={"flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200/80 bg-white text-slate-700 hover:border-orange-200 hover:bg-orange-50/30")}>
+                  <span aria-hidden="true" className={"grid h-4 w-4 shrink-0 place-items-center rounded-full border " + (active ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 bg-white")}>{active ? <Check className="h-3 w-3" strokeWidth={3}/> : null}</span>
+                  <span className="min-w-0 break-words">{lesson.title} ({lesson.words.length} từ)</span>
+                </button>;
+              })}
+              {!chapterLessons.length ? <p className="rounded-xl border border-dashed border-slate-200 p-3 text-sm text-slate-500">Bài này chưa có mục từ vựng.</p> : null}
+            </div>
           </div>
         </div>
         <div className="relative mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 sm:gap-10">
