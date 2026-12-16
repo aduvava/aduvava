@@ -280,7 +280,7 @@ export function VocabularyLearning({ lessons, progressKey }: { lessons: Vocabula
           <div className="min-w-0"><h3 className="text-base font-black text-slate-900 sm:text-lg">1. Chọn bài học</h3><p className="mt-0.5 text-xs font-medium text-slate-500 sm:text-sm">Chọn một hoặc nhiều bài để học cùng lúc.</p></div>
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.chapter + " · " + lesson.title, count: lesson.words.length }))].map(lesson => {
+          {[{ id: "all", title: "Hỗn hợp — Tất cả bài", count: allWords.length }, ...lessons.map(lesson => ({ id: lesson.id, title: lesson.title, count: lesson.words.length }))].map(lesson => {
             const active = lesson.id === "all" ? allSelected : selectedIds.includes(lesson.id);
             return <button type="button" key={lesson.id} aria-pressed={active} onClick={() => toggleLesson(lesson.id)}
               className={"flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 " + (active ? "border-orange-400 bg-gradient-to-r from-orange-50 to-[#fff3df] text-orange-700 shadow-sm" : "border-slate-200 bg-white text-slate-700 hover:border-orange-200")}>
